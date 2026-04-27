@@ -10,6 +10,7 @@ import type {
   RecipeIngredient,
   SwapSuggestion
 } from "@zeroshelf/shared";
+import { normalizeRecipeGoalTags, scoreGoalTagOverlap } from "@zeroshelf/shared";
 
 import { defaultPreset } from "@/lib/defaults";
 import { supabase } from "@/lib/supabase";
@@ -59,6 +60,8 @@ type RecipeRow = {
   image_url: string | null;
   source_url: string;
   source_name: string;
+  source_category: string | null;
+  source_area: string | null;
   servings_default: number | null;
   prep_time_minutes: number | null;
   cook_time_minutes: number | null;
@@ -66,6 +69,8 @@ type RecipeRow = {
   meal_role: "lunch" | "dinner" | "either";
   cuisine_tags: string[] | null;
   dietary_tags: string[] | null;
+  dish_type_tags: string[] | null;
+  goal_tags: string[] | null;
   max_repeat_uses: number | null;
   meal_prep_score: number | null;
   recipe_ingredients: Array<{
@@ -225,6 +230,7 @@ function mapPresetRow(row: any): PlannerPresetState {
     appetiteProfile: row.appetite_profile,
     cuisines: asArray<string>(row.cuisines),
     dietaryTags: asArray<string>(row.dietary_tags),
+    goalTags: normalizeRecipeGoalTags(asArray<string>(row.goal_tags)),
     maxPrepMinutes: row.max_prep_minutes ?? defaultPreset.maxPrepMinutes,
     effortLabel: inferEffortLabel(row.effort_level),
     baselineItems: asArray<any>(row.preset_baseline_items).map((item) => item.item_name),
@@ -350,6 +356,8 @@ function mapRecipeRow(
     title: row.title,
     sourceName: row.source_name,
     sourceUrl: row.source_url,
+    sourceCategory: row.source_category,
+    sourceArea: row.source_area,
     imageUrl:
       row.image_url ??
       "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=1200&q=80",
@@ -357,6 +365,8 @@ function mapRecipeRow(
     servings: row.servings_default ?? context.eaterCount,
     mealRole: row.meal_role,
     cuisines: asArray<string>(row.cuisine_tags),
+    dishTypes: asArray<string>(row.dish_type_tags),
+    goalTags: normalizeRecipeGoalTags(asArray<string>(row.goal_tags)),
     newItemsCount,
     estimatedMealUses,
     fitSummary:
@@ -384,6 +394,8 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
       image_url,
       source_url,
       source_name,
+      source_category,
+      source_area,
       servings_default,
       prep_time_minutes,
       cook_time_minutes,
@@ -391,6 +403,8 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
       meal_role,
       cuisine_tags,
       dietary_tags,
+      dish_type_tags,
+      goal_tags,
       max_repeat_uses,
       meal_prep_score,
       recipe_ingredients(
@@ -425,6 +439,8 @@ async function fetchSelectableRecipeRows() {
       image_url,
       source_url,
       source_name,
+      source_category,
+      source_area,
       servings_default,
       prep_time_minutes,
       cook_time_minutes,
@@ -432,6 +448,8 @@ async function fetchSelectableRecipeRows() {
       meal_role,
       cuisine_tags,
       dietary_tags,
+      dish_type_tags,
+      goal_tags,
       max_repeat_uses,
       meal_prep_score,
       recipe_ingredients(
@@ -490,6 +508,7 @@ function scoreCandidate(
     preset.cuisines.length === 0
       ? 0
       : asArray<string>(row.cuisine_tags).filter((tag) => preset.cuisines.includes(tag)).length / preset.cuisines.length;
+  const goalOverlap = scoreGoalTagOverlap(preset.goalTags, normalizeRecipeGoalTags(asArray<string>(row.goal_tags)));
   const estimatedUses = estimateMealUses(row, preset.eaterCount);
   const newItemsCount = ingredientIds.filter((ingredientId) => {
     if (context.selectedIngredientIds.has(ingredientId) || context.inventoryIngredientIds.has(ingredientId)) {
@@ -505,6 +524,7 @@ function scoreCandidate(
     overlapCount * 3 +
     inventoryOverlapCount * 4 +
     cuisineOverlap * 2 +
+    goalOverlap * 3 +
     estimatedUses * 0.75 +
     (row.meal_prep_score ?? 0) * 2 -
     newItemsCount * 0.65;
@@ -577,6 +597,7 @@ export async function fetchLatestPreset() {
       appetite_profile,
       cuisines,
       dietary_tags,
+      goal_tags,
       max_prep_minutes,
       effort_level,
       preset_baseline_items(item_name),
@@ -602,6 +623,7 @@ export async function savePreset(preset: PlannerPresetState) {
       p_appetite_profile: preset.appetiteProfile,
       p_cuisines: preset.cuisines,
       p_dietary_tags: preset.dietaryTags,
+      p_goal_tags: preset.goalTags,
       p_excluded_tags: [],
       p_max_prep_minutes: preset.maxPrepMinutes,
       p_effort_level: inferEffortLevel(preset.effortLabel),
@@ -1135,6 +1157,7 @@ export function clonePreset(preset: PlannerPresetState | null) {
         ...preset,
         cuisines: [...preset.cuisines],
         dietaryTags: [...preset.dietaryTags],
+        goalTags: [...preset.goalTags],
         baselineItems: [...preset.baselineItems],
         equipment: [...preset.equipment]
       }

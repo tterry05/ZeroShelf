@@ -1,6 +1,6 @@
 import { router, Stack } from "expo-router";
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text } from "react-native";
 
 import { PrimaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";

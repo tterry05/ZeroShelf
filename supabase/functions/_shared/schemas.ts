@@ -42,6 +42,8 @@ export const sourceNormalizationSchema = {
     source_name: { type: ["string", "null"] },
     source_url: { type: ["string", "null"] },
     image_url: { type: ["string", "null"] },
+    source_category: { type: ["string", "null"] },
+    source_area: { type: ["string", "null"] },
     servings_default: { type: ["number", "null"] },
     prep_time_minutes: { type: ["integer", "null"] },
     cook_time_minutes: { type: ["integer", "null"] },
@@ -58,6 +60,26 @@ export const sourceNormalizationSchema = {
     dietary_tags: {
       type: "array",
       items: { type: "string" }
+    },
+    dish_type_tags: {
+      type: "array",
+      items: { type: "string" }
+    },
+    goal_tags: {
+      type: "array",
+      items: {
+        type: "string",
+        enum: [
+          "high-protein",
+          "muscle-gain",
+          "meal-prep",
+          "quick",
+          "budget",
+          "family-friendly",
+          "fiber-forward",
+          "lower-carb"
+        ]
+      }
     },
     equipment_tags: {
       type: "array",
@@ -83,6 +105,8 @@ export const sourceNormalizationSchema = {
     "source_name",
     "source_url",
     "image_url",
+    "source_category",
+    "source_area",
     "servings_default",
     "prep_time_minutes",
     "cook_time_minutes",
@@ -91,6 +115,8 @@ export const sourceNormalizationSchema = {
     "batch_friendly",
     "cuisine_tags",
     "dietary_tags",
+    "dish_type_tags",
+    "goal_tags",
     "equipment_tags",
     "ingredients"
   ],

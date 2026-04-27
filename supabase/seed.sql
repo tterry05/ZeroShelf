@@ -65,6 +65,8 @@ insert into catalog.recipes (
   image_url,
   source_url,
   source_name,
+  source_category,
+  source_area,
   servings_default,
   prep_time_minutes,
   cook_time_minutes,
@@ -77,14 +79,16 @@ insert into catalog.recipes (
   max_repeat_uses,
   cuisine_tags,
   dietary_tags,
+  dish_type_tags,
+  goal_tags,
   equipment_tags,
   is_selectable
 )
 values
-  ('10000000-0000-0000-0000-000000000001', '0f000001-0000-0000-0000-000000000001', 'Skillet Chicken Enchiladas', 'Reusable anchor recipe for Mexican sets.', null, 'https://www.cookinglight.com/recipes/skillet-chicken-enchiladas', 'Cooking Light', 6, 20, 15, 35, 'dinner', true, 0.88, 0.25, 0.9, 3, '{"Mexican"}', '{"Dairy-Free"}', '{"Oven","Stovetop"}', true),
-  ('10000000-0000-0000-0000-000000000002', '0f000002-0000-0000-0000-000000000002', 'Chicken Taco Bowls', 'Lunch-friendly repeat recipe.', null, 'https://www.cookinglight.com/recipes/chicken-taco-bowls', 'Cooking Light', 4, 20, 10, 30, 'lunch', true, 0.92, 0.95, 0.45, 4, '{"Mexican"}', '{"Dairy-Free"}', '{"Stovetop"}', true),
-  ('10000000-0000-0000-0000-000000000003', '0f000003-0000-0000-0000-000000000003', 'Turkey Chili', 'Batchable dinner block.', null, 'https://cooking.nytimes.com/recipes/turkey-chili', 'NYT Cooking', 6, 20, 25, 45, 'dinner', true, 0.8, 0.3, 0.86, 3, '{"American"}', '{}', '{"Stovetop"}', true),
-  ('10000000-0000-0000-0000-000000000004', '0f000004-0000-0000-0000-000000000004', 'Tortilla Soup', 'Cleanup recipe for broth and tortillas.', null, 'https://www.simplyrecipes.com/recipes/tortilla_soup', 'Simply Recipes', 5, 20, 15, 35, 'dinner', true, 0.84, 0.2, 0.82, 3, '{"Mexican"}', '{}', '{"Stovetop"}', true)
+  ('10000000-0000-0000-0000-000000000001', '0f000001-0000-0000-0000-000000000001', 'Skillet Chicken Enchiladas', 'Reusable anchor recipe for Mexican sets.', null, 'https://www.cookinglight.com/recipes/skillet-chicken-enchiladas', 'Cooking Light', 'Main', 'Mexican', 6, 20, 15, 35, 'dinner', true, 0.88, 0.25, 0.9, 3, '{"Mexican"}', '{"Dairy-Free"}', '{"main-course","casserole"}', '{"meal-prep","high-protein","family-friendly"}', '{"Oven","Stovetop"}', true),
+  ('10000000-0000-0000-0000-000000000002', '0f000002-0000-0000-0000-000000000002', 'Chicken Taco Bowls', 'Lunch-friendly repeat recipe.', null, 'https://www.cookinglight.com/recipes/chicken-taco-bowls', 'Cooking Light', 'Main', 'Mexican', 4, 20, 10, 30, 'lunch', true, 0.92, 0.95, 0.45, 4, '{"Mexican"}', '{"Dairy-Free"}', '{"bowl","meal-prep"}', '{"meal-prep","high-protein","quick"}', '{"Stovetop"}', true),
+  ('10000000-0000-0000-0000-000000000003', '0f000003-0000-0000-0000-000000000003', 'Turkey Chili', 'Batchable dinner block.', null, 'https://cooking.nytimes.com/recipes/turkey-chili', 'NYT Cooking', 'Main', 'American', 6, 20, 25, 45, 'dinner', true, 0.8, 0.3, 0.86, 3, '{"American"}', '{}', '{"stew","main-course"}', '{"meal-prep","high-protein","budget"}', '{"Stovetop"}', true),
+  ('10000000-0000-0000-0000-000000000004', '0f000004-0000-0000-0000-000000000004', 'Tortilla Soup', 'Cleanup recipe for broth and tortillas.', null, 'https://www.simplyrecipes.com/recipes/tortilla_soup', 'Simply Recipes', 'Soup', 'Mexican', 5, 20, 15, 35, 'dinner', true, 0.84, 0.2, 0.82, 3, '{"Mexican"}', '{}', '{"soup","main-course"}', '{"family-friendly","budget"}', '{"Stovetop"}', true)
 on conflict do nothing;
 
 insert into catalog.recipe_ingredients (

@@ -8,9 +8,18 @@
   "scripts": {
     "db:push": "supabase db push",
     "deploy:functions": "supabase functions deploy parse-inventory query-embedding recipe-embedding recipe-explanation recipe-source-normalize report-recipe-source request-plan-completion",
+    "lint": "eslint app/mobile packages/shared --ext .ts,.tsx,.js",
+    "semantic-search:smoke": "node scripts/semantic-search-smoke.mjs",
     "start:mobile": "npm --workspace app/mobile run start",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck:mobile && npm run typecheck:functions",
     "typecheck:functions": "node scripts/check-supabase-functions.cjs",
     "typecheck:mobile": "npm --workspace app/mobile run typecheck",
-    "verify": "npm run typecheck:mobile && npm run typecheck:functions"
+    "verify": "npm run typecheck && npm run lint && npm run test"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "eslint-config-expo": "^10.0.0",
+    "vitest": "^4.0.7"
   }
 }

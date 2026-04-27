@@ -108,6 +108,8 @@ create table if not exists catalog.recipes (
   image_url text,
   source_url text not null,
   source_name text not null,
+  source_category text,
+  source_area text,
   servings_default numeric(8,2),
   prep_time_minutes integer,
   cook_time_minutes integer,
@@ -120,6 +122,8 @@ create table if not exists catalog.recipes (
   max_repeat_uses integer not null default 3,
   cuisine_tags text[] not null default '{}',
   dietary_tags text[] not null default '{}',
+  dish_type_tags text[] not null default '{}',
+  goal_tags text[] not null default '{}',
   equipment_tags text[] not null default '{}',
   is_selectable boolean not null default true,
   embedding vector(768),
@@ -155,6 +159,7 @@ create table if not exists planner.presets (
   appetite_profile appetite_profile not null default 'normal',
   cuisines text[] not null default '{}',
   dietary_tags text[] not null default '{}',
+  goal_tags text[] not null default '{}',
   excluded_tags text[] not null default '{}',
   max_prep_minutes integer,
   effort_level smallint check (effort_level between 1 and 5),
@@ -388,7 +393,16 @@ language sql
 stable
 as $$
   with recipe_row as (
-    select r.id, r.title, r.meal_role, r.cuisine_tags
+    select
+      r.id,
+      r.title,
+      r.meal_role,
+      r.cuisine_tags,
+      r.dietary_tags,
+      r.dish_type_tags,
+      r.goal_tags,
+      r.source_category,
+      r.source_area
     from catalog.recipes r
     where r.id = p_recipe_id
   ),
@@ -413,6 +427,11 @@ as $$
       ' | ',
       'meal_role: ' || rr.meal_role::text,
       'cuisines: ' || coalesce(array_to_string(rr.cuisine_tags, ', '), 'none'),
+      'dietary_tags: ' || coalesce(array_to_string(rr.dietary_tags, ', '), 'none'),
+      'dish_types: ' || coalesce(array_to_string(rr.dish_type_tags, ', '), 'none'),
+      'goal_tags: ' || coalesce(array_to_string(rr.goal_tags, ', '), 'none'),
+      'source_category: ' || coalesce(rr.source_category, 'none'),
+      'source_area: ' || coalesce(rr.source_area, 'none'),
       'ingredients: ' || coalesce(ir.ingredient_text, 'none')
     )
   )
@@ -577,7 +596,7 @@ $$;
 
 drop trigger if exists trg_recipe_embedding_from_recipe on catalog.recipes;
 create trigger trg_recipe_embedding_from_recipe
-after insert or update of title, summary, meal_role, cuisine_tags
+after insert or update of title, summary, meal_role, cuisine_tags, dietary_tags, dish_type_tags, goal_tags, source_category, source_area
 on catalog.recipes
 for each row
 execute function ops.trg_recipe_embedding_from_recipe();

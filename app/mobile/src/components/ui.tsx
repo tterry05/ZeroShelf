@@ -234,6 +234,12 @@ export function RecipeCard({
               <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
                 {recipe.title}
               </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {recipe.goalTags.slice(0, 2).map((tag) => (
+                  <Pill key={`${recipe.id}-${tag}`} label={tag.replace(/-/g, " ")} />
+                ))}
+                {recipe.sourceCategory ? <Pill label={recipe.sourceCategory} /> : null}
+              </View>
               <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
                 {recipe.fitSummary}
               </Text>

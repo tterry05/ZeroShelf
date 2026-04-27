@@ -1,13 +1,16 @@
 import type {
   ArchivedPlanSummary,
   FinishedPlan,
-  Recipe
+  Recipe,
+  RecipeGoalTag
 } from "@zeroshelf/shared";
+import { configureStore, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import { makeRedirectUri } from "expo-auth-session";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import type { Session, User } from "@supabase/supabase-js";
+import { Provider, useDispatch, useSelector } from "react-redux";
+import type { User } from "@supabase/supabase-js";
 import React from "react";
 
 import {
@@ -93,13 +96,33 @@ type AppStateValue = {
   toggleCuisine: (tag: string) => void;
   toggleDietaryTag: (tag: string) => void;
   toggleEquipment: (item: string) => void;
+  toggleGoalTag: (tag: RecipeGoalTag) => void;
   toggleTask: (taskId: string) => Promise<void>;
   getRecipeById: (recipeId: string) => Promise<Recipe | null>;
 };
 
+type AppStateSlice = {
+  archivedPlans: ArchivedPlanSummary[];
+  authReady: boolean;
+  busyAction: string | null;
+  currentPlan: CurrentPlanBundle | null;
+  draft: DraftState | null;
+  entitlement: EntitlementState | null;
+  error: string | null;
+  inventoryInput: string;
+  inventorySnapshot: InventorySnapshotState | null;
+  isRefreshing: boolean;
+  preset: PlannerPresetState;
+  recommendations: Recipe[];
+  reportedRecipeIds: string[];
+  selectedRecipes: Recipe[];
+  sourceReportCount: number;
+  user: User | null;
+};
+
 const AppStateContext = React.createContext<AppStateValue | null>(null);
 
-function toggleListItem(items: string[], value: string) {
+function toggleListItem<T extends string>(items: T[], value: T) {
   return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
 }
 
@@ -144,84 +167,198 @@ function resetPreset() {
     ...defaultPreset,
     cuisines: [...defaultPreset.cuisines],
     dietaryTags: [...defaultPreset.dietaryTags],
+    goalTags: [...defaultPreset.goalTags],
     baselineItems: [...defaultPreset.baselineItems],
     equipment: [...defaultPreset.equipment],
     id: null
   } satisfies PlannerPresetState;
 }
 
-export function AppStateProvider({ children }: { children: React.ReactNode }) {
-  const [authReady, setAuthReady] = React.useState(false);
-  const [session, setSession] = React.useState<Session | null>(null);
-  const [entitlement, setEntitlement] = React.useState<EntitlementState | null>(null);
-  const [preset, setPreset] = React.useState<PlannerPresetState>(resetPreset);
-  const [draft, setDraft] = React.useState<DraftState | null>(null);
-  const [inventorySnapshot, setInventorySnapshot] = React.useState<InventorySnapshotState | null>(null);
-  const [inventoryInput, setInventoryInputValue] = React.useState("");
-  const [selectedRecipes, setSelectedRecipes] = React.useState<Recipe[]>([]);
-  const [recommendations, setRecommendations] = React.useState<Recipe[]>([]);
-  const [currentPlan, setCurrentPlan] = React.useState<CurrentPlanBundle | null>(null);
-  const [archivedPlans, setArchivedPlans] = React.useState<ArchivedPlanSummary[]>([]);
-  const [sourceReportCount, setSourceReportCount] = React.useState(0);
-  const [reportedRecipeIds, setReportedRecipeIds] = React.useState<string[]>([]);
-  const [error, setError] = React.useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
-  const [busyAction, setBusyAction] = React.useState<string | null>(null);
+const initialState: AppStateSlice = {
+  archivedPlans: [],
+  authReady: false,
+  busyAction: null,
+  currentPlan: null,
+  draft: null,
+  entitlement: null,
+  error: null,
+  inventoryInput: "",
+  inventorySnapshot: null,
+  isRefreshing: false,
+  preset: resetPreset(),
+  recommendations: [],
+  reportedRecipeIds: [],
+  selectedRecipes: [],
+  sourceReportCount: 0,
+  user: null
+};
 
+const appSlice = createSlice({
+  name: "appState",
+  initialState,
+  reducers: {
+    addReportedRecipeId(state, action: PayloadAction<string>) {
+      if (!state.reportedRecipeIds.includes(action.payload)) {
+        state.reportedRecipeIds.push(action.payload);
+      }
+    },
+    clearError(state) {
+      state.error = null;
+    },
+    clearPlanningData(state) {
+      state.draft = null;
+      state.inventorySnapshot = null;
+      state.selectedRecipes = [];
+      state.recommendations = [];
+      state.currentPlan = null;
+      state.archivedPlans = [];
+      state.sourceReportCount = 0;
+      state.reportedRecipeIds = [];
+    },
+    patchPreset(state, action: PayloadAction<Partial<PlannerPresetState>>) {
+      state.preset = {
+        ...state.preset,
+        ...action.payload
+      };
+    },
+    resetWorkspaceState(state) {
+      state.archivedPlans = [];
+      state.busyAction = null;
+      state.currentPlan = null;
+      state.draft = null;
+      state.entitlement = null;
+      state.error = null;
+      state.inventoryInput = "";
+      state.inventorySnapshot = null;
+      state.isRefreshing = false;
+      state.preset = resetPreset();
+      state.recommendations = [];
+      state.reportedRecipeIds = [];
+      state.selectedRecipes = [];
+      state.sourceReportCount = 0;
+    },
+    setArchivedPlans(state, action: PayloadAction<ArchivedPlanSummary[]>) {
+      state.archivedPlans = action.payload;
+    },
+    setAuthReady(state, action: PayloadAction<boolean>) {
+      state.authReady = action.payload;
+    },
+    setBusyAction(state, action: PayloadAction<string | null>) {
+      state.busyAction = action.payload;
+    },
+    setCurrentPlan(state, action: PayloadAction<CurrentPlanBundle | null>) {
+      state.currentPlan = action.payload;
+    },
+    setDraft(state, action: PayloadAction<DraftState | null>) {
+      state.draft = action.payload;
+    },
+    setEntitlement(state, action: PayloadAction<EntitlementState | null>) {
+      state.entitlement = action.payload;
+    },
+    setError(state, action: PayloadAction<string | null>) {
+      state.error = action.payload;
+    },
+    setInventoryInput(state, action: PayloadAction<string>) {
+      state.inventoryInput = action.payload;
+    },
+    setInventorySnapshot(state, action: PayloadAction<InventorySnapshotState | null>) {
+      state.inventorySnapshot = action.payload;
+    },
+    setIsRefreshing(state, action: PayloadAction<boolean>) {
+      state.isRefreshing = action.payload;
+    },
+    setPreset(state, action: PayloadAction<PlannerPresetState>) {
+      state.preset = action.payload;
+    },
+    setRecommendations(state, action: PayloadAction<Recipe[]>) {
+      state.recommendations = action.payload;
+    },
+    setReportedRecipeIds(state, action: PayloadAction<string[]>) {
+      state.reportedRecipeIds = action.payload;
+    },
+    setSelectedRecipes(state, action: PayloadAction<Recipe[]>) {
+      state.selectedRecipes = action.payload;
+    },
+    setSourceReportCount(state, action: PayloadAction<number>) {
+      state.sourceReportCount = action.payload;
+    },
+    setUser(state, action: PayloadAction<User | null>) {
+      state.user = action.payload;
+    }
+  }
+});
+
+const appStore = configureStore({
+  reducer: {
+    appState: appSlice.reducer
+  },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: false
+    })
+});
+
+type RootState = ReturnType<typeof appStore.getState>;
+type AppDispatch = typeof appStore.dispatch;
+
+function AppStateProviderInner({ children }: { children: React.ReactNode }) {
+  const dispatch = useDispatch<AppDispatch>();
+  const {
+    archivedPlans,
+    authReady,
+    busyAction,
+    currentPlan,
+    draft,
+    entitlement,
+    error,
+    inventoryInput,
+    inventorySnapshot,
+    isRefreshing,
+    preset,
+    recommendations,
+    reportedRecipeIds,
+    selectedRecipes,
+    sourceReportCount,
+    user
+  } = useSelector((state: RootState) => state.appState);
   const inventoryEditedRef = React.useRef(false);
   const presetDirtyRef = React.useRef(false);
 
   const clearError = React.useCallback(() => {
-    setError(null);
-  }, []);
+    dispatch(appSlice.actions.clearError());
+  }, [dispatch]);
 
   const resetAppState = React.useCallback(() => {
-    setEntitlement(null);
-    setPreset(resetPreset());
-    setDraft(null);
-    setInventorySnapshot(null);
-    setInventoryInputValue("");
-    setSelectedRecipes([]);
-    setRecommendations([]);
-    setCurrentPlan(null);
-    setArchivedPlans([]);
-    setSourceReportCount(0);
-    setReportedRecipeIds([]);
+    dispatch(appSlice.actions.resetWorkspaceState());
     presetDirtyRef.current = false;
     inventoryEditedRef.current = false;
-  }, []);
+  }, [dispatch]);
 
   const refresh = React.useCallback(async () => {
-    if (!session?.user) {
+    if (!user) {
       resetAppState();
       return;
     }
 
-    setIsRefreshing(true);
-    setError(null);
+    dispatch(appSlice.actions.setIsRefreshing(true));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       const entitlementRow = await ensureUserEntitlement();
       const latestPreset = await fetchLatestPreset();
 
-      setEntitlement(entitlementRow);
+      dispatch(appSlice.actions.setEntitlement(entitlementRow));
 
       if (!latestPreset) {
         if (!presetDirtyRef.current) {
-          setPreset(resetPreset());
+          dispatch(appSlice.actions.setPreset(resetPreset()));
         }
-        setDraft(null);
-        setInventorySnapshot(null);
-        setSelectedRecipes([]);
-        setRecommendations([]);
-        setCurrentPlan(null);
-        setArchivedPlans([]);
-        setSourceReportCount(0);
+        dispatch(appSlice.actions.clearPlanningData());
         return;
       }
 
       if (!presetDirtyRef.current) {
-        setPreset(clonePreset(latestPreset));
+        dispatch(appSlice.actions.setPreset(clonePreset(latestPreset)));
       }
 
       const [draftId, latestInventory] = await Promise.all([
@@ -230,24 +367,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       const activeDraft = await fetchDraft(draftId);
-      setDraft(activeDraft);
-      setInventorySnapshot(latestInventory);
+      dispatch(appSlice.actions.setDraft(activeDraft));
+      dispatch(appSlice.actions.setInventorySnapshot(latestInventory));
 
       if (!inventoryEditedRef.current) {
-        setInventoryInputValue(latestInventory?.rawInputText ?? "");
+        dispatch(appSlice.actions.setInventoryInput(latestInventory?.rawInputText ?? ""));
       }
 
       if (!activeDraft) {
-        setSelectedRecipes([]);
-        setRecommendations([]);
-        setCurrentPlan(null);
-        setArchivedPlans([]);
-        setSourceReportCount(0);
+        dispatch(appSlice.actions.setSelectedRecipes([]));
+        dispatch(appSlice.actions.setRecommendations([]));
+        dispatch(appSlice.actions.setCurrentPlan(null));
+        dispatch(appSlice.actions.setArchivedPlans([]));
+        dispatch(appSlice.actions.setSourceReportCount(0));
+        dispatch(appSlice.actions.setReportedRecipeIds([]));
         return;
       }
 
       const draftRecipes = await fetchDraftRecipes(activeDraft, latestPreset, latestInventory);
-      setSelectedRecipes(draftRecipes);
+      dispatch(appSlice.actions.setSelectedRecipes(draftRecipes));
 
       const [nextRecommendations, nextCurrentPlan, nextArchivedPlans, nextSourceReportCount] = await Promise.all([
         fetchRecommendations(activeDraft, latestPreset, latestInventory, draftRecipes),
@@ -256,16 +394,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         fetchSourceReportCount()
       ]);
 
-      setRecommendations(nextRecommendations);
-      setCurrentPlan(nextCurrentPlan);
-      setArchivedPlans(nextArchivedPlans);
-      setSourceReportCount(nextSourceReportCount);
+      dispatch(appSlice.actions.setRecommendations(nextRecommendations));
+      dispatch(appSlice.actions.setCurrentPlan(nextCurrentPlan));
+      dispatch(appSlice.actions.setArchivedPlans(nextArchivedPlans));
+      dispatch(appSlice.actions.setSourceReportCount(nextSourceReportCount));
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to refresh ZeroShelf data."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to refresh ZeroShelf data.")));
     } finally {
-      setIsRefreshing(false);
+      dispatch(appSlice.actions.setIsRefreshing(false));
     }
-  }, [resetAppState, session?.user]);
+  }, [dispatch, resetAppState, user]);
 
   React.useEffect(() => {
     let active = true;
@@ -276,21 +414,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (sessionError) {
-        setError(sessionError.message);
+        dispatch(appSlice.actions.setError(sessionError.message));
       }
 
-      setSession(data.session ?? null);
-      setAuthReady(true);
+      dispatch(appSlice.actions.setUser(data.session?.user ?? null));
+      dispatch(appSlice.actions.setAuthReady(true));
     });
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setAuthReady(true);
+      dispatch(appSlice.actions.setUser(nextSession?.user ?? null));
+      dispatch(appSlice.actions.setAuthReady(true));
     });
 
     const urlSubscription = Linking.addEventListener("url", ({ url }) => {
       void createSessionFromUrl(url).catch((nextError) => {
-        setError(asErrorMessage(nextError, "Unable to finish authentication."));
+        dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to finish authentication.")));
       });
     });
 
@@ -299,24 +437,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       subscription.subscription.unsubscribe();
       urlSubscription.remove();
     };
-  }, []);
+  }, [dispatch]);
 
   React.useEffect(() => {
     if (!authReady) {
       return;
     }
 
-    if (!session?.user) {
+    if (!user) {
       resetAppState();
       return;
     }
 
     void refresh();
-  }, [authReady, refresh, resetAppState, session?.user]);
+  }, [authReady, refresh, resetAppState, user]);
 
   const signInAsGuest = React.useCallback(async () => {
-    setBusyAction("auth");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("auth"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       const { error: signInError } = await supabase.auth.signInAnonymously();
@@ -324,15 +462,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         throw signInError;
       }
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to start a guest session."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to start a guest session.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, []);
+  }, [dispatch]);
 
   const signInWithGoogle = React.useCallback(async () => {
-    setBusyAction("auth");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("auth"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       const redirectTo = makeRedirectUri({
@@ -364,15 +502,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         await createSessionFromUrl(result.url);
       }
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to sign in with Google."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to sign in with Google.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, []);
+  }, [dispatch]);
 
   const signOut = React.useCallback(async () => {
-    setBusyAction("signout");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("signout"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       const { error: signOutError } = await supabase.auth.signOut();
@@ -380,112 +518,113 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         throw signOutError;
       }
       resetAppState();
+      dispatch(appSlice.actions.setUser(null));
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to sign out."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to sign out.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [resetAppState]);
+  }, [dispatch, resetAppState]);
 
   const savePresetState = React.useCallback(async () => {
-    if (!session?.user) {
+    if (!user) {
       return false;
     }
 
-    setBusyAction("preset");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("preset"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       const result = await savePreset(preset);
       presetDirtyRef.current = false;
-      setPreset((current) => ({ ...current, id: result.presetId }));
+      dispatch(appSlice.actions.patchPreset({ id: result.presetId }));
       await refresh();
       return true;
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to save your preset."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to save your preset.")));
       return false;
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [preset, refresh, session?.user]);
+  }, [dispatch, preset, refresh, user]);
 
   const saveInventoryState = React.useCallback(async () => {
-    if (!session?.user || !preset.id || !inventoryInput.trim()) {
+    if (!user || !preset.id || !inventoryInput.trim()) {
       return;
     }
 
-    setBusyAction("inventory");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("inventory"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await parseInventory(inventoryInput.trim(), preset.id);
       inventoryEditedRef.current = false;
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to parse current ingredients."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to parse current ingredients.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [inventoryInput, preset.id, refresh, session?.user]);
+  }, [dispatch, inventoryInput, preset.id, refresh, user]);
 
   const addRecipe = React.useCallback(async (recipeId: string) => {
     if (!draft) {
       return;
     }
 
-    setBusyAction(`add:${recipeId}`);
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction(`add:${recipeId}`));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await addRecipeToDraft(draft.id, recipeId, selectedRecipes.length + 1);
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to add the recipe."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to add the recipe.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [draft, refresh, selectedRecipes.length]);
+  }, [dispatch, draft, refresh, selectedRecipes.length]);
 
   const removeRecipe = React.useCallback(async (recipeId: string) => {
     if (!draft) {
       return;
     }
 
-    setBusyAction(`remove:${recipeId}`);
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction(`remove:${recipeId}`));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await removeRecipeFromDraft(draft.id, recipeId);
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to remove the recipe."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to remove the recipe.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [draft, refresh]);
+  }, [dispatch, draft, refresh]);
 
   const reportRecipe = React.useCallback(async (recipeId: string) => {
-    setBusyAction(`report:${recipeId}`);
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction(`report:${recipeId}`));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await reportRecipeSource(recipeId);
-      setReportedRecipeIds((current) => (current.includes(recipeId) ? current : [...current, recipeId]));
-      setSourceReportCount((current) => current + 1);
+      dispatch(appSlice.actions.addReportedRecipeId(recipeId));
+      dispatch(appSlice.actions.setSourceReportCount(sourceReportCount + 1));
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to report the recipe source."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to report the recipe source.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, []);
+  }, [dispatch, sourceReportCount]);
 
   const completePlanAction = React.useCallback(async () => {
     if (!draft) {
       return "failed" as CompletionResult;
     }
 
-    setBusyAction("complete");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("complete"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await requestPlanCompletion(draft.id, inventorySnapshot?.id ?? null);
@@ -497,64 +636,64 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return "premium_required" as CompletionResult;
       }
 
-      setError(asErrorMessage(nextError, "Unable to finish the plan."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to finish the plan.")));
       return "failed" as CompletionResult;
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [draft, inventorySnapshot?.id, refresh]);
+  }, [dispatch, draft, inventorySnapshot?.id, refresh]);
 
   const startPlanAction = React.useCallback(async () => {
     if (!currentPlan?.finishedPlan.id) {
       return;
     }
 
-    setBusyAction("start");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("start"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await startPlan(currentPlan.finishedPlan.id);
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to start the plan."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to start the plan.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.finishedPlan.id, refresh]);
+  }, [currentPlan?.finishedPlan.id, dispatch, refresh]);
 
   const toggleTaskAction = React.useCallback(async (taskId: string) => {
     const completed = currentPlan?.completedTaskIds.includes(taskId) ?? false;
 
-    setBusyAction(`task:${taskId}`);
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction(`task:${taskId}`));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await toggleTask(taskId, !completed);
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to update the task."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to update the task.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.completedTaskIds, refresh]);
+  }, [currentPlan?.completedTaskIds, dispatch, refresh]);
 
   const finishPlanEarlyAction = React.useCallback(async () => {
     if (!currentPlan?.finishedPlan.id) {
       return;
     }
 
-    setBusyAction("archive");
-    setError(null);
+    dispatch(appSlice.actions.setBusyAction("archive"));
+    dispatch(appSlice.actions.setError(null));
 
     try {
       await archivePlan(currentPlan.finishedPlan.id);
       await refresh();
     } catch (nextError) {
-      setError(asErrorMessage(nextError, "Unable to archive the active plan."));
+      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to archive the active plan.")));
     } finally {
-      setBusyAction(null);
+      dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.finishedPlan.id, refresh]);
+  }, [currentPlan?.finishedPlan.id, dispatch, refresh]);
 
   const getRecipeById = React.useCallback(
     async (recipeId: string) => {
@@ -565,7 +704,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const premiumSummary = React.useMemo(() => toPremiumSummary(entitlement), [entitlement]);
-  const completedTaskIds = currentPlan?.completedTaskIds ?? [];
+  const completedTaskIds = React.useMemo(() => currentPlan?.completedTaskIds ?? [], [currentPlan?.completedTaskIds]);
 
   const value = React.useMemo<AppStateValue>(
     () => ({
@@ -580,7 +719,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       inventorySnapshot,
       isBusy: busyAction !== null,
       isRefreshing,
-      isSignedIn: Boolean(session?.user),
+      isSignedIn: Boolean(user),
       premium: premiumSummary.premium,
       premiumCheckoutUrl,
       preset,
@@ -589,7 +728,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       selectedRecipeIds: draft?.selectedRecipeIds ?? [],
       selectedRecipes,
       sourceReportCount,
-      user: session?.user ?? null,
+      user,
       activePlan: currentPlan?.status === "active",
       planDetails: currentPlan?.finishedPlan ?? null,
       planSelectedRecipes: currentPlan?.selectedRecipes ?? [],
@@ -605,15 +744,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       savePreset: savePresetState,
       setEaterCount(count) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, eaterCount: Math.max(1, count) }));
+        dispatch(appSlice.actions.patchPreset({ eaterCount: Math.max(1, count) }));
       },
       setInventoryInput(value) {
         inventoryEditedRef.current = true;
-        setInventoryInputValue(value);
+        dispatch(appSlice.actions.setInventoryInput(value));
       },
       setTargetRecipeCount(count) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, targetRecipeCount: Math.max(1, count) }));
+        dispatch(appSlice.actions.patchPreset({ targetRecipeCount: Math.max(1, count) }));
       },
       signInAsGuest,
       signInWithGoogle,
@@ -621,19 +760,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       startPlan: startPlanAction,
       toggleBaselineItem(item) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, baselineItems: toggleListItem(current.baselineItems, item) }));
+        dispatch(appSlice.actions.patchPreset({ baselineItems: toggleListItem(preset.baselineItems, item) }));
       },
       toggleCuisine(tag) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, cuisines: toggleListItem(current.cuisines, tag) }));
+        dispatch(appSlice.actions.patchPreset({ cuisines: toggleListItem(preset.cuisines, tag) }));
       },
       toggleDietaryTag(tag) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, dietaryTags: toggleListItem(current.dietaryTags, tag) }));
+        dispatch(appSlice.actions.patchPreset({ dietaryTags: toggleListItem(preset.dietaryTags, tag) }));
       },
       toggleEquipment(item) {
         presetDirtyRef.current = true;
-        setPreset((current) => ({ ...current, equipment: toggleListItem(current.equipment, item) }));
+        dispatch(appSlice.actions.patchPreset({ equipment: toggleListItem(preset.equipment, item) }));
+      },
+      toggleGoalTag(tag) {
+        presetDirtyRef.current = true;
+        dispatch(appSlice.actions.patchPreset({ goalTags: toggleListItem(preset.goalTags, tag) }));
       },
       toggleTask: toggleTaskAction,
       getRecipeById
@@ -647,6 +790,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       completePlanAction,
       completedTaskIds,
       currentPlan,
+      dispatch,
       draft,
       error,
       finishPlanEarlyAction,
@@ -665,17 +809,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       saveInventoryState,
       savePresetState,
       selectedRecipes,
-      session?.user,
       signInAsGuest,
       signInWithGoogle,
       signOut,
       sourceReportCount,
       startPlanAction,
-      toggleTaskAction
+      toggleTaskAction,
+      user
     ]
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
+}
+
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <Provider store={appStore}>
+      <AppStateProviderInner>{children}</AppStateProviderInner>
+    </Provider>
+  );
 }
 
 export function useAppState() {

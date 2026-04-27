@@ -3,12 +3,12 @@ import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { PrimaryButton, Pill, SectionCard } from "@/components/ui";
-import { cuisineOptions, dietaryOptions } from "@/lib/defaults";
+import { cuisineOptions, dietaryOptions, recipeGoalOptions } from "@/lib/defaults";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
 export default function PreferencesRoute() {
-  const { error, preset, toggleCuisine, toggleDietaryTag } = useAppState();
+  const { error, preset, toggleCuisine, toggleDietaryTag, toggleGoalTag } = useAppState();
 
   return (
     <ScrollView
@@ -51,6 +51,22 @@ export default function PreferencesRoute() {
           {dietaryOptions.map((tag) => (
             <Pressable key={tag} onPress={() => toggleDietaryTag(tag)}>
               <Pill label={tag} active={preset.dietaryTags.includes(tag)} />
+            </Pressable>
+          ))}
+        </View>
+      </SectionCard>
+
+      <SectionCard>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+          Recipe Goals
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+          These tags steer recommendations toward the kinds of recipes people actually search for, like meal prep or protein-heavy picks.
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+          {recipeGoalOptions.map((tag) => (
+            <Pressable key={tag.id} onPress={() => toggleGoalTag(tag.id)}>
+              <Pill label={tag.label} active={preset.goalTags.includes(tag.id)} />
             </Pressable>
           ))}
         </View>

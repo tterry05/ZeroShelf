@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, PrimaryButton, RecipeCard, SecondaryButton, SectionCard } from "@/components/ui";
+import { Metric, Pill, PrimaryButton, RecipeCard, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -79,6 +79,12 @@ export default function PlannerRoute() {
               <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontWeight: "700" }}>
                 {recipe.title}
               </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {recipe.goalTags.slice(0, 2).map((tag) => (
+                  <Pill key={`${recipe.id}-${tag}`} label={tag.replace(/-/g, " ")} />
+                ))}
+                {recipe.sourceCategory ? <Pill label={recipe.sourceCategory} /> : null}
+              </View>
               <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14 }}>
                 {recipe.estimatedMealUses} meals from one cook | {recipe.newItemsCount} new items
               </Text>

@@ -19,8 +19,13 @@ type RecipeRow = {
   summary: string | null;
   source_url: string;
   source_name: string;
+  source_category: string | null;
+  source_area: string | null;
   meal_role: "lunch" | "dinner" | "either";
   cuisine_tags: string[] | null;
+  dietary_tags: string[] | null;
+  dish_type_tags: string[] | null;
+  goal_tags: string[] | null;
   servings_default: number | null;
   total_time_minutes: number | null;
   max_repeat_uses: number | null;
@@ -58,6 +63,7 @@ type DraftContext = {
   baselineItems: string[];
   cuisines: string[];
   dietaryTags: string[];
+  goalTags: string[];
   inventorySnapshotId: string | null;
   inventoryItems: InventoryItemRow[];
   selectedRecipes: RecipeRow[];
@@ -145,8 +151,13 @@ async function fetchRecipeRows(supabase: ReturnType<typeof createServiceClient>,
       summary,
       source_url,
       source_name,
+      source_category,
+      source_area,
       meal_role,
       cuisine_tags,
+      dietary_tags,
+      dish_type_tags,
+      goal_tags,
       servings_default,
       total_time_minutes,
       max_repeat_uses,
@@ -251,6 +262,7 @@ async function fetchDraftContext(
         eater_count,
         cuisines,
         dietary_tags,
+        goal_tags,
         preset_baseline_items(item_name)
       )
     `
@@ -298,7 +310,9 @@ async function fetchDraftContext(
         ...selectedRecipes.flatMap((recipe) =>
           recipe.recipe_ingredients.map((ingredient) => ingredient.normalized_ingredients?.display_name ?? ingredient.raw_text)
         ),
+        ...selectedRecipes.flatMap((recipe) => recipe.goal_tags ?? []),
         ...(preset?.cuisines ?? []),
+        ...(preset?.goal_tags ?? []),
         ...(inventoryItems.map((item) => item.display_name))
       ].join(", ")
     : `${preset?.name ?? "ZeroShelf"} ${preset?.cuisines?.join(", ") ?? ""}`;
@@ -345,6 +359,7 @@ async function fetchDraftContext(
     baselineItems,
     cuisines: preset.cuisines ?? [],
     dietaryTags: preset.dietary_tags ?? [],
+    goalTags: preset.goal_tags ?? [],
     inventorySnapshotId: inventorySnapshotIdOverride,
     inventoryItems,
     selectedRecipes,
@@ -382,13 +397,19 @@ function buildCompletionInput(context: DraftContext) {
       eater_count: context.eaterCount,
       cuisines: context.cuisines,
       dietary_tags: context.dietaryTags,
+      goal_tags: context.goalTags,
       baseline_items: context.baselineItems
     },
     inventory: inventoryNames,
     selected_recipes: context.selectedRecipes.map((recipe) => ({
       id: recipe.id,
       title: recipe.title,
+      source_category: recipe.source_category,
+      source_area: recipe.source_area,
       meal_role: recipe.meal_role,
+      dietary_tags: recipe.dietary_tags ?? [],
+      dish_type_tags: recipe.dish_type_tags ?? [],
+      goal_tags: recipe.goal_tags ?? [],
       estimated_meal_uses: estimateMealUses(recipe, context.eaterCount),
       ingredients: recipe.recipe_ingredients.map((ingredient) => ({
         ingredient_id: ingredient.normalized_ingredient_id,
@@ -418,9 +439,14 @@ function buildCompletionInput(context: DraftContext) {
         id: recipe.id,
         title: recipe.title,
         meal_role: recipe.meal_role,
+        source_category: recipe.source_category,
+        source_area: recipe.source_area,
         estimated_meal_uses: estimateMealUses(recipe, context.eaterCount),
         summary: recipe.summary,
         cuisine_tags: recipe.cuisine_tags ?? [],
+        dietary_tags: recipe.dietary_tags ?? [],
+        dish_type_tags: recipe.dish_type_tags ?? [],
+        goal_tags: recipe.goal_tags ?? [],
         overlap_count: overlapCount,
         inventory_overlap_count: inventoryOverlapCount,
         new_items_count: requiredCount,

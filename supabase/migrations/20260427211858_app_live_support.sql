@@ -119,6 +119,7 @@ create or replace function public.upsert_current_preset(
   p_appetite_profile planner.appetite_profile,
   p_cuisines text[],
   p_dietary_tags text[],
+  p_goal_tags text[],
   p_excluded_tags text[],
   p_max_prep_minutes integer,
   p_effort_level smallint,
@@ -142,6 +143,7 @@ begin
       appetite_profile,
       cuisines,
       dietary_tags,
+      goal_tags,
       excluded_tags,
       max_prep_minutes,
       effort_level
@@ -155,6 +157,7 @@ begin
       p_appetite_profile,
       coalesce(p_cuisines, ARRAY[]::text[]),
       coalesce(p_dietary_tags, ARRAY[]::text[]),
+      coalesce(p_goal_tags, ARRAY[]::text[]),
       coalesce(p_excluded_tags, ARRAY[]::text[]),
       p_max_prep_minutes,
       p_effort_level
@@ -169,6 +172,7 @@ begin
         appetite_profile = p_appetite_profile,
         cuisines = coalesce(p_cuisines, ARRAY[]::text[]),
         dietary_tags = coalesce(p_dietary_tags, ARRAY[]::text[]),
+        goal_tags = coalesce(p_goal_tags, ARRAY[]::text[]),
         excluded_tags = coalesce(p_excluded_tags, ARRAY[]::text[]),
         max_prep_minutes = p_max_prep_minutes,
         effort_level = p_effort_level

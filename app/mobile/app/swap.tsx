@@ -1,7 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Image } from "expo-image";
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text } from "react-native";
 
 import { PrimaryButton, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";

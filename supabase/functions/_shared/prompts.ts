@@ -20,8 +20,12 @@ export const sourceNormalizationPrompt = [
   "You normalize external recipe pages into structured ZeroShelf catalog data.",
   "Extract only what is explicitly supported by the source page content.",
   "If a field is missing or ambiguous, use null or an empty array rather than guessing.",
+  "Use source_category for the broad recipe bucket shown by the source when present, like Main, Soup, Salad, or Dessert.",
+  "Use source_area for the cuisine or regional area when the source provides it clearly.",
+  "Use dish_type_tags for reusable UI browsing labels such as main-course, bowl, soup, salad, sandwich, pasta, casserole, or stir-fry when the recipe clearly fits.",
+  "Use goal_tags conservatively for ZeroShelf discovery. Only assign a goal tag when the recipe clearly supports it from the title, structure, or ingredient makeup.",
   "Preserve ingredient wording closely enough that a downstream normalizer can resolve it.",
-  "Do not fabricate timing, servings, meal role, tags, equipment, or summary text.",
+  "Do not fabricate timing, servings, meal role, categories, equipment, or summary text.",
   "Return JSON that matches the supplied schema and nothing else."
 ].join("\n");
 
@@ -40,6 +44,7 @@ export const completionPrompt = [
   "The user-selected recipes are locked. Never remove them.",
   "Only use recipe IDs that appear in the provided candidate list or selected list.",
   "Choose the smallest practical set of added recipes needed to reach the requested recipe count.",
+  "Use goal tags, dish types, and source categories when they help preserve the user's browsing intent, but never force a weak match just because tags line up.",
   "Prefer ingredient reuse, meal-prep friendliness, and pantry-aware cleanup when the facts support it.",
   "Do not claim perfect zero waste unless the provided facts explicitly support it.",
   "Leftover disclosures must be honest and conservative.",

@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
+import { Pill, PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -73,6 +73,16 @@ export default function RecipeDetailRoute() {
           <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
             {recipe.prepTimeMinutes} min | {recipe.servings} servings | {recipe.sourceName}
           </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {recipe.goalTags.map((tag) => (
+              <Pill key={`${recipe.id}-${tag}`} label={tag.replace(/-/g, " ")} />
+            ))}
+            {recipe.sourceCategory ? <Pill label={recipe.sourceCategory} /> : null}
+            {recipe.sourceArea ? <Pill label={recipe.sourceArea} /> : null}
+            {recipe.dishTypes.slice(0, 2).map((dishType) => (
+              <Pill key={`${recipe.id}-${dishType}`} label={dishType.replace(/-/g, " ")} />
+            ))}
+          </View>
         </View>
 
         <SectionCard>

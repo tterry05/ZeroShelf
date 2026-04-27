@@ -1,3 +1,5 @@
+import type { RecipeGoalTag } from "./recipe-goals";
+
 export type MealRole = "lunch" | "dinner" | "either";
 
 export type PantryStatus = "in_draft" | "required" | "baseline";
@@ -25,11 +27,15 @@ export interface Recipe {
   title: string;
   sourceName: string;
   sourceUrl: string;
+  sourceCategory: string | null;
+  sourceArea: string | null;
   imageUrl: string;
   prepTimeMinutes: number;
   servings: number;
   mealRole: MealRole;
   cuisines: string[];
+  dishTypes: string[];
+  goalTags: RecipeGoalTag[];
   newItemsCount: number;
   estimatedMealUses: number;
   fitSummary: string;
@@ -45,6 +51,7 @@ export interface PresetSummary {
   appetiteProfile: "low" | "normal" | "high";
   cuisines: string[];
   dietaryTags: string[];
+  goalTags: RecipeGoalTag[];
   maxPrepMinutes: number;
   effortLabel: string;
   baselineItems: string[];

@@ -18,6 +18,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~55.0.10",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@reduxjs/toolkit": "^2.10.1",
     "@supabase/supabase-js": "^2.105.0",
     "@zeroshelf/shared": "file:../../packages/shared",
     "aes-js": "^3.1.2",
@@ -38,6 +39,7 @@
     "react-native-get-random-values": "~1.11.0",
     "react-native-safe-area-context": "5.7.0",
     "react-native-screens": "4.24.0",
+    "react-redux": "^9.2.0",
     "react-native-url-polyfill": "^3.0.0",
     "react-native-web": "^0.21.0"
   },
