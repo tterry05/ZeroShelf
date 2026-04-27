@@ -1,0 +1,473 @@
+# ZeroShelf Current State
+
+## What ZeroShelf Is Right Now
+
+ZeroShelf is now a real Expo app scaffold backed by Supabase, pgvector, and Gemini-powered Edge Functions.
+
+The current product loop is:
+
+1. User signs in with Google or continues as a guest.
+2. User creates a reusable planning preset.
+3. User selects recipes they actually want.
+4. ZeroShelf recommends compatible additions.
+5. User taps `Finish My Plan`.
+6. The backend completes the recipe set, builds a grocery list, and saves an active plan.
+7. User can start the plan, track tasks, and archive it when done.
+
+This is no longer set up around a Python planner service. The current architecture is Supabase-only on the backend.
+
+## What The App Looks Like
+
+The UI is a warm, structured grocery-planning interface.
+
+Visual direction:
+
+- warm neutral background
+- off-white cards
+- green primary actions
+- amber warning / leftover states
+- large editorial headings
+- clean metric strips
+- grocery-first, system-oriented layouts
+
+Main user-facing screens currently implemented:
+
+- welcome / auth
+- onboarding: preferences
+- onboarding: household size and target recipe count
+- onboarding: pantry baseline
+- onboarding: premium pantry input
+- onboarding: preset finalization
+- planner
+- recipe detail
+- finalized plan view
+- grocery manifest
+- active plan tracker
+- swap / repair view
+- paywall
+- account
+
+## What Is Implemented Right Now
+
+### 1. Auth
+
+Implemented:
+
+- Google OAuth flow
+- guest / anonymous sign-in flow
+- persisted Supabase auth session in Expo
+
+What this means:
+
+- users can enter the app without creating a traditional account wall
+- the app can still attach presets, drafts, plans, and entitlements to a real user id
+
+### 2. Preset Onboarding
+
+Implemented:
+
+- cuisine filters
+- dietary filters
+- eater count
+- target recipe count
+- kitchen baseline items
+- equipment list
+- optional pantry text input for premium users
+
+Important product behavior:
+
+- recipe count is the main planning control
+- users are not explicitly setting lunch and dinner coverage in the app
+- the product assumes a recipe may cover multiple meals
+
+### 3. Draft-Based Planning
+
+Implemented:
+
+- app creates or reuses an active draft for the user
+- selected recipes are stored in the draft
+- recommendations update around those selections
+- user can add and remove recipes from the draft
+
+Important product behavior:
+
+- the app is built around `keep the recipes you like`
+- the user is not forced to restart just because one generated set is bad
+
+### 4. Semantic Recommendations
+
+Implemented:
+
+- recipe search embeddings through Gemini
+- recipe vectors stored in Postgres with pgvector
+- `match_recipes` RPC for nearest-neighbor retrieval
+- deterministic reranking in the app layer for:
+  - ingredient overlap
+  - pantry overlap
+  - cuisine fit
+  - new-item count
+  - estimated meal uses
+
+Important product behavior:
+
+- ZeroShelf is not showing random recipes
+- it is trying to surface recipes that work with what the user already selected
+
+### 5. Recipe Detail
+
+Implemented:
+
+- recipe title, image, source, time, servings
+- ingredient list
+- compatibility reasons
+- add-to-plan action
+- external source handoff
+- broken-source reporting
+
+Important product behavior:
+
+- recipes are permanently linked out to external sources
+- ZeroShelf is not trying to host full cooking instructions itself
+
+### 6. Plan Completion
+
+Implemented:
+
+- app sends `draftId` to the `request-plan-completion` Edge Function
+- backend verifies entitlement
+- backend loads draft, preset, candidate recipes, and optional pantry snapshot
+- backend calls Gemini with structured output
+- backend clamps output to valid recipe ids and valid slot count
+- backend persists the finished plan
+
+Important product behavior:
+
+- selected recipes stay locked
+- Gemini can only choose from allowed candidate recipes
+- Gemini does not directly write arbitrary data into the database
+
+### 7. Grocery Manifest
+
+Implemented:
+
+- grocery list grouped from finalized recipe ingredients
+- baseline pantry items treated as already owned
+- premium pantry snapshot can reduce purchase requirements
+- package counts estimated from SKU package sizes
+- estimated total cost
+- aisle label and temperature zone fields
+
+Important product behavior:
+
+- grocery output is built from catalog + normalized ingredients + SKU data
+- it is not generated as a vague AI shopping paragraph
+
+### 8. Active Plan Tracking
+
+Implemented:
+
+- start plan
+- relative progress tracking
+- task checklist
+- next meal block display
+- finish plan early
+- archived plans list
+
+Important product behavior:
+
+- active plans are not calendar-based
+- users are tracking sequence and progress, not obeying fixed dates
+
+### 9. Premium Gating
+
+Implemented:
+
+- free users get one completed plan
+- premium unlocks pantry-aware completions
+- paywall screen explains the upgrade
+
+Current premium model in code:
+
+- no full billing provider integration yet
+- the app currently supports opening an external checkout URL
+
+## Backend Architecture Right Now
+
+### Stack
+
+- Expo Router app
+- Supabase Postgres
+- pgvector
+- Supabase Edge Functions
+- Gemini API
+
+### Database Schemas
+
+Implemented schemas:
+
+- `catalog`
+- `planner`
+- `billing`
+- `ops`
+
+Core table groups already defined:
+
+- recipe sources
+- normalized ingredients
+- retail SKUs
+- recipes
+- recipe ingredients
+- presets
+- inventory snapshots and inventory items
+- plan drafts and draft recipes
+- draft recommendations
+- completion requests
+- finished plans
+- plan recipes
+- plan blocks
+- plan tasks
+- grocery lists
+- grocery list items
+- user entitlements
+- recipe embedding jobs
+- source reports
+- source checks
+
+### Edge Functions
+
+Implemented functions:
+
+- `recipe-embedding`
+- `query-embedding`
+- `recipe-explanation`
+- `recipe-source-normalize`
+- `report-recipe-source`
+- `parse-inventory`
+- `request-plan-completion`
+
+### Gemini Usage
+
+Current Gemini roles:
+
+- generate embeddings
+- parse pantry text
+- generate recipe-fit explanations
+- normalize source recipe content
+- complete recipe plans using structured output
+
+Current Gemini boundaries:
+
+- Gemini does not own auth
+- Gemini does not own final database writes
+- Gemini does not invent arbitrary recipe ids
+- Gemini does not directly calculate final grocery rows from scratch
+
+## What The "Magic" Actually Is
+
+The app’s core logic comes from combining three things:
+
+### 1. Vector Similarity
+
+Recipes are embedded and stored in Postgres. When the user has a draft, the app builds a semantic query from the selected recipes and retrieves similar recipe candidates.
+
+This is how ZeroShelf stays close to the user’s taste and ingredient pattern instead of jumping to unrelated ideas.
+
+### 2. Structured Completion
+
+The completion function sends Gemini a constrained JSON payload containing:
+
+- the preset
+- the selected recipes
+- the candidate recipes
+- pantry context
+- overlap signals
+- new-item signals
+
+Gemini returns:
+
+- added recipe ids
+- summaries
+- blocks
+- tasks
+- leftovers
+- swap suggestions
+
+Then the backend validates and trims that output before saving it.
+
+### 3. Package-Aware Grocery Construction
+
+After the final recipe set is known, the backend:
+
+- sums normalized ingredient demand
+- subtracts pantry quantities
+- subtracts baseline items
+- maps ingredients to SKUs
+- estimates package counts
+- estimates total cost
+
+That is how the app gets closer to the `no stranded ingredients` promise without needing a separate planner service.
+
+## Current Production Readiness
+
+## What Is Real
+
+These pieces are real code now:
+
+- app routes
+- app state management
+- Supabase integration
+- database schema
+- Edge Function scaffolding
+- plan completion path
+- premium gating logic
+- source reporting logic
+- vector search path
+
+## What Has Been Validated
+
+Validated locally:
+
+- Expo mobile TypeScript typecheck
+- Expo doctor
+- Supabase Edge Function TypeScript syntax check
+
+## What Has Not Been Fully Proven Live Yet
+
+Not fully proven end-to-end yet:
+
+- deployment against a real Supabase project
+- live database migration run
+- live function deployment
+- live OAuth redirect configuration
+- live pantry parsing against production Gemini credentials
+- live plan completion against a populated production recipe catalog
+- live premium checkout flow
+
+So the code path is real, but full production verification still depends on wiring it to a real Supabase project and real environment variables.
+
+## What Still Needs To Be Done
+
+### 1. Connect To A Real Supabase Project
+
+Still needed:
+
+- real `.env` values
+- `supabase login`
+- `supabase link --project-ref ...`
+- `supabase db push`
+- `supabase functions deploy ...`
+
+Until that happens, the app is implemented but not truly live.
+
+### 2. Populate The Recipe Catalog
+
+Still needed:
+
+- real recipes in `catalog.recipes`
+- normalized ingredients for those recipes
+- retail SKU data for the ingredient set
+- recipe embeddings generated for the full catalog
+
+Without a real catalog, the recommendation and completion system has nothing meaningful to work with.
+
+### 3. Build A Real Ingestion Workflow
+
+The normalization pieces exist, but a full ingestion system still needs:
+
+- source page fetch
+- source content extraction
+- recipe-source normalization pipeline
+- ingredient normalization pipeline
+- SKU mapping strategy
+- review / moderation pass for imported recipes
+
+### 4. Configure Google Auth Properly
+
+Still needed:
+
+- real Google OAuth credentials
+- correct redirect URIs
+- end-to-end auth verification on device
+
+### 5. Connect Premium To Real Billing
+
+The paywall screen exists, but a full billing flow still needs:
+
+- real checkout provider
+- success / cancel flow
+- webhook or secure backend entitlement update
+- reliable premium state sync back into `billing.user_entitlements`
+
+Right now, the UI can open a checkout URL, but premium activation is not yet a full production billing system.
+
+### 6. Add Real Source Health Processing
+
+Reporting broken sources is implemented, but there is not yet a full automated remediation loop for:
+
+- rechecking the source
+- confirming it is actually broken
+- disabling affected recipes
+- replacing broken catalog entries
+
+The report and queue records exist. The admin / automation loop still needs to be built.
+
+### 7. Improve Test Coverage
+
+Still needed:
+
+- end-to-end app tests
+- function-level integration tests
+- live Supabase auth and RLS verification
+- real completion-path fixtures
+- regression coverage for grocery generation and leftovers
+
+### 8. Decide How Far To Push Determinism
+
+Current completion is Gemini-assisted with hard output constraints.
+
+That is much simpler than the old Python-worker idea, but it is still a design choice.
+
+Still to decide over time:
+
+- whether this is good enough for the product
+- whether some tighter deterministic scoring should move into Postgres or TypeScript
+- whether grocery / leftover logic needs more exactness later
+
+## What Is Explicitly Not Built Yet
+
+Not built yet:
+
+- push-to-cart retailer integrations
+- full payments integration
+- admin ingestion UI
+- automated source recrawl system
+- deep analytics
+- barcode scanning
+- predictive expiry system
+- household sync
+- advanced grocery pricing integrations
+
+These are not missing by accident. They are outside the current app slice.
+
+## Current Bottom Line
+
+ZeroShelf is now a real app architecture centered on:
+
+- user-selected recipes
+- semantic compatibility discovery
+- Gemini-assisted plan completion
+- package-aware grocery generation
+- simple active-plan tracking
+- one free completed plan, then premium
+
+The main thing left is not another architecture rewrite.
+
+The main thing left is turning the current code into a live deployed system with:
+
+- a real Supabase project
+- a real recipe catalog
+- real Gemini credentials
+- real auth
+- real premium plumbing
+
+Once that is done, the app can be tested as an actual product instead of just as a codebase.
