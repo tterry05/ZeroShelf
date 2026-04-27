@@ -1,0 +1,261 @@
+# Recipe Catalog And Semantic Search Plan
+
+This is the plan for getting ZeroShelf from the current seeded demo catalog to a real recipe base that supports the existing UX.
+
+## Source decision
+
+### Recommended first source
+
+Use **TheMealDB** for the first import pass.
+
+Why:
+
+- simple API
+- storable data
+- includes recipe title, image, category, area, ingredients, measures, and optional source URL
+- low integration cost for the first catalog bootstrap
+
+Known limits:
+
+- the public catalog is small
+- many recipes are not optimized for meal prep or macro-oriented browsing
+- some recipes may not have a usable external source URL
+- public app-store release requires a supporter key, not just the test key
+
+### Why not use Edamam as the base mirrored catalog
+
+Edamam is useful for search and analysis, but it is a poor fit for the first mirrored ZeroShelf catalog because its public recipe-search product is restrictive about caching and building a reusable copy of the dataset.
+
+That matters because ZeroShelf needs:
+
+- a stored recipe catalog
+- embeddings persisted in Postgres
+- repeatable semantic search
+- stable external source tracking
+
+Edamam is still useful later for enrichment or nutrition analysis, but not as the first mirrored source of truth.
+
+## What the app needs on each recipe
+
+The current mobile app and planner logic need every imported recipe to support these fields:
+
+- `title`
+- `summary`
+- `source_name`
+- `source_url`
+- `image_url`
+- `source_category`
+- `source_area`
+- `meal_role`
+- `servings_default`
+- `prep_time_minutes`
+- `cook_time_minutes`
+- `total_time_minutes`
+- `cuisine_tags`
+- `dietary_tags`
+- `dish_type_tags`
+- `goal_tags`
+- `max_repeat_uses`
+- ingredient rows with raw text plus normalized fields when possible
+
+The new category surfaces now supported in the app are:
+
+- `source_category`
+- `source_area`
+- `dish_type_tags`
+- `goal_tags`
+
+`goal_tags` are the user-facing browse intents:
+
+- `high-protein`
+- `muscle-gain`
+- `meal-prep`
+- `quick`
+- `budget`
+- `family-friendly`
+- `fiber-forward`
+- `lower-carb`
+
+## Import rules
+
+### Accept a recipe only if
+
+- it has a non-empty title
+- it has at least 3 ingredients
+- it has an image
+- it has a usable external source URL
+
+### Quarantine a recipe if
+
+- the source URL is missing
+- the ingredient list is mostly empty
+- the recipe is clearly dessert-only and you do not want dessert in the selectable catalog
+- the import cannot infer basic meal role or timing safely
+
+## Planned import flow
+
+### Step 1. Pull source records
+
+Use TheMealDB endpoints to pull:
+
+- categories
+- areas
+- meal ids
+- full meal detail records
+
+Preferred path:
+
+1. enumerate meal ids
+2. fetch full detail per recipe
+3. save the raw response snapshot for replay/debugging
+
+### Step 2. Map source data into ZeroShelf fields
+
+Suggested mapping from TheMealDB:
+
+- `strMeal` -> `title`
+- `strCategory` -> `source_category`
+- `strArea` -> `source_area`
+- `strMealThumb` -> `image_url`
+- `strSource` -> `source_url`
+- `strYoutube` -> optional future support only
+- `strInstructions` -> source-analysis input, not primary UI destination
+- `strIngredient1..20` + `strMeasure1..20` -> `recipe_ingredients`
+
+Important:
+
+- if `strSource` is blank, do not publish the recipe into the main selectable catalog
+- either skip it or keep it in a review queue
+
+## Category and goal-tag enrichment
+
+The source category and area should come directly from source data when present.
+
+The other browsing labels should be generated conservatively:
+
+- `dish_type_tags`
+- `goal_tags`
+- `meal_role`
+- possibly parts of `dietary_tags`
+
+Use Gemini through the existing normalization contract, but keep it bounded:
+
+- no free-form marketing copy
+- no invented macros
+- no invented timing
+- no invented equipment
+- empty arrays are acceptable when evidence is weak
+
+Examples:
+
+- chicken bowls with repeatable servings -> `meal-prep`, maybe `high-protein`, `bowl`
+- turkey chili -> `meal-prep`, `budget`, `main-course`, `stew`
+- quick skillet pasta -> `quick`, `main-course`, maybe `family-friendly`
+
+## Normalization pass
+
+After import mapping:
+
+1. canonicalize ingredient names
+2. upsert `catalog.normalized_ingredients`
+3. connect recipe ingredients to normalized ingredient ids when confidence is good
+4. leave the ingredient unlinked rather than forcing a bad match
+
+The app can still render from raw ingredient text, but package-aware grocery quality improves significantly once normalized links exist.
+
+## Embedding pipeline
+
+The current repo already has the correct automation shape:
+
+1. insert or update recipes
+2. Postgres trigger enqueues embedding refresh work
+3. Edge Function calls Gemini embeddings
+4. vector is stored on `catalog.recipes.embedding`
+5. `match_recipes` returns ranked semantic matches
+
+For now, keep one embedding model across the whole catalog. Do not mix embedding spaces.
+
+## Search validation
+
+### Current smoke script
+
+The repo now includes:
+
+```bash
+npm run semantic-search:smoke
+```
+
+What it does:
+
+- calls `query-embedding`
+- calls `match_recipes`
+- asserts expected titles appear in top results
+
+The current canned checks assume the seeded sample catalog.
+
+### After real import
+
+Replace or extend the smoke queries with real catalog anchors such as:
+
+- `"protein meal prep chicken bowl"`
+- `"easy family pasta dinner"`
+- `"ground turkey batch dinner"`
+- `"mexican soup with tortillas"`
+
+Acceptance criteria for the first live catalog:
+
+- every imported selectable recipe has a non-null `embedding`
+- `embedding_updated_at` is populated
+- `match_recipes` returns active recipes only
+- the top 5 results for a targeted query include at least 1 obvious semantic hit
+- broad queries do not collapse into one cuisine only
+
+## First implementation sequence
+
+1. import a raw TheMealDB snapshot into a local JSON artifact
+2. filter to recipes with external source URLs
+3. map them into `recipe_sources`, `recipes`, and `recipe_ingredients`
+4. enrich `dish_type_tags`, `goal_tags`, and `meal_role`
+5. normalize ingredients where confidence is acceptable
+6. let embedding triggers run
+7. run the semantic-search smoke suite
+8. manually inspect top-match behavior in the planner UI
+
+## What to build next
+
+The repo still needs an actual importer. The recommended implementation is:
+
+- `scripts/import-themealdb.mjs`
+
+Responsibilities:
+
+- fetch source records
+- transform fields into ZeroShelf shape
+- reject low-quality records
+- write an import report
+- upsert through the Supabase service role
+
+Also add:
+
+- an import ledger table later if you want resumable imports
+- a review queue for recipes missing `source_url`
+
+## Future source strategy
+
+If the first catalog is too small, the next step should be a richer licensed recipe source, not a looser scraping pass.
+
+Practical progression:
+
+1. TheMealDB for bootstrap
+2. private curated imports you trust
+3. paid/licensed expansion source if catalog breadth becomes the bottleneck
+4. optional Edamam enrichment for nutrition-style analysis only
+
+## Source links
+
+- TheMealDB API: https://www.themealdb.com/api.php
+- TheMealDB site stats: https://www.themealdb.com/index.php
+- Edamam recipe product: https://developer.edamam.com/edamam-recipe-api
+- Gemini embeddings: https://ai.google.dev/gemini-api/docs/embeddings
+- Supabase automatic embeddings: https://supabase.com/docs/guides/ai/automatic-embeddings
+- Supabase semantic search example: https://supabase.com/docs/guides/functions/examples/semantic-search
