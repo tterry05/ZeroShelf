@@ -6,7 +6,11 @@
     "packages/shared"
   ],
   "scripts": {
+    "db:push": "supabase db push",
+    "deploy:functions": "supabase functions deploy parse-inventory query-embedding recipe-embedding recipe-explanation recipe-source-normalize report-recipe-source request-plan-completion",
     "start:mobile": "npm --workspace app/mobile run start",
-    "typecheck:mobile": "npm --workspace app/mobile run typecheck"
+    "typecheck:functions": "node scripts/check-supabase-functions.cjs",
+    "typecheck:mobile": "npm --workspace app/mobile run typecheck",
+    "verify": "npm run typecheck:mobile && npm run typecheck:functions"
   }
 }
