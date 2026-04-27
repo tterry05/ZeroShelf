@@ -1,0 +1,276 @@
+import type { Recipe } from "@zeroshelf/shared";
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { Link } from "expo-router";
+import React from "react";
+import { Pressable, Text, View } from "react-native";
+
+import { theme } from "@/lib/theme";
+
+function fireTap() {
+  if (process.env.EXPO_OS === "ios") {
+    void Haptics.selectionAsync();
+  }
+}
+
+export function SectionCard({ children }: { children: React.ReactNode }) {
+  return (
+    <View
+      style={{
+        backgroundColor: theme.colors.surface,
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        borderWidth: 1,
+        gap: theme.spacing.md,
+        padding: theme.spacing.md
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled = false
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        if (disabled) {
+          return;
+        }
+        fireTap();
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        backgroundColor: disabled
+          ? theme.colors.border
+          : pressed
+            ? theme.colors.primaryPressed
+            : theme.colors.primary,
+        borderRadius: theme.radius.md,
+        opacity: disabled ? 0.65 : 1,
+        paddingHorizontal: theme.spacing.md,
+        paddingVertical: 16
+      })}
+    >
+      <Text
+        selectable
+        style={{
+          color: "white",
+          fontSize: 16,
+          fontWeight: "700",
+          letterSpacing: 0.8
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled = false
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        if (disabled) {
+          return;
+        }
+        fireTap();
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        backgroundColor: disabled
+          ? theme.colors.surfaceMuted
+          : pressed
+            ? theme.colors.surfaceMuted
+            : theme.colors.surface,
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        borderWidth: 1,
+        opacity: disabled ? 0.65 : 1,
+        paddingHorizontal: theme.spacing.md,
+        paddingVertical: 16
+      })}
+    >
+      <Text
+        selectable
+        style={{
+          color: theme.colors.text,
+          fontSize: 16,
+          fontWeight: "600",
+          letterSpacing: 0.5
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function Pill({
+  label,
+  active = false
+}: {
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: active ? theme.colors.primary : theme.colors.surface,
+        borderColor: active ? theme.colors.primary : theme.colors.border,
+        borderRadius: 999,
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 8
+      }}
+    >
+      <Text
+        selectable
+        style={{
+          color: active ? "white" : theme.colors.text,
+          fontSize: 13,
+          fontWeight: "600"
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export function Metric({
+  label,
+  value,
+  accent = false
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text selectable style={{ color: theme.colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 1 }}>
+        {label.toUpperCase()}
+      </Text>
+      <Text
+        selectable
+        style={{
+          color: accent ? theme.colors.primary : theme.colors.text,
+          fontSize: 18,
+          fontVariant: ["tabular-nums"],
+          fontWeight: "700"
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+export function RecipeCard({
+  recipe,
+  actionLabel,
+  onAction,
+  disabled = false
+}: {
+  recipe: Recipe;
+  actionLabel: string;
+  onAction: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <SectionCard>
+      <Link href={{ pathname: "/recipes/[id]", params: { id: recipe.id } }} asChild>
+        <Link.Trigger>
+          <Pressable style={{ gap: theme.spacing.md }}>
+            <Image
+              source={recipe.imageUrl}
+              style={{
+                borderRadius: theme.radius.md,
+                height: 170,
+                width: "100%"
+              }}
+            />
+            <View style={{ gap: 6 }}>
+              <View
+                style={{
+                  alignSelf: "flex-start",
+                  backgroundColor: recipe.newItemsCount <= 3 ? theme.colors.primarySoft : theme.colors.warningSoft,
+                  borderRadius: 999,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4
+                }}
+              >
+                <Text
+                  selectable
+                  style={{
+                    color: recipe.newItemsCount <= 3 ? theme.colors.primary : theme.colors.warning,
+                    fontSize: 11,
+                    fontWeight: "700",
+                    letterSpacing: 0.8
+                  }}
+                >
+                  {recipe.newItemsCount <= 3 ? "HIGH EFFICIENCY MATCH" : "MODERATE MATCH"}
+                </Text>
+              </View>
+              <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
+                {recipe.title}
+              </Text>
+              <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+                {recipe.fitSummary}
+              </Text>
+            </View>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+
+      <View style={{ flexDirection: "row", gap: theme.spacing.md, justifyContent: "space-between" }}>
+        <Text selectable style={{ color: recipe.newItemsCount > 3 ? theme.colors.danger : theme.colors.textMuted, fontSize: 12, fontWeight: "700" }}>
+          +{recipe.newItemsCount} NEW ITEMS
+        </Text>
+        <Pressable
+          onPress={() => {
+            if (disabled) {
+              return;
+            }
+            fireTap();
+            onAction();
+          }}
+          style={({ pressed }) => ({
+            backgroundColor: disabled
+              ? theme.colors.border
+              : pressed
+                ? theme.colors.primaryPressed
+                : theme.colors.primary,
+            borderRadius: theme.radius.sm,
+            opacity: disabled ? 0.65 : 1,
+            paddingHorizontal: 14,
+            paddingVertical: 10
+          })}
+        >
+          <Text selectable style={{ color: "white", fontSize: 13, fontWeight: "700", letterSpacing: 0.8 }}>
+            {actionLabel}
+          </Text>
+        </Pressable>
+      </View>
+    </SectionCard>
+  );
+}

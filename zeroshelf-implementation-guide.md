@@ -1,1387 +1,2012 @@
 # ZeroShelf Implementation Guide
 
-Built from the saved transcript in `chat.md` on April 26, 2026.
+Revised on April 26, 2026.
 
-This document does two things the earlier generated spec did not do well:
+This version is rebuilt from the stitched UX export and the latest product clarifications:
 
-1. It translates the brainstorm into a buildable product and engineering plan.
-2. It fixes the weak assumptions in the prior spec before they become expensive implementation mistakes.
+- ZeroShelf is the only user-facing brand. Remove `Kitchen Logistics` from the product language.
+- Users pick recipes they actually want first.
+- The system only surfaces recipes that fit the current draft.
+- The user does not set explicit lunch or dinner coverage targets in the app.
+- Recipe count matters because one recipe can intentionally be eaten multiple times.
+- One completed plan and grocery list is free. Additional plan completions require premium.
+- `Current Ingredients` is a premium-only onboarding step used to entice upgrades, not a core free-tier dependency.
+- Full recipe instructions remain on external recipe sites permanently.
+- Small leftovers are acceptable if they are disclosed clearly and paired with practical usage guidance.
+- Active plans are progress-based, not calendar-date-based.
+- Barcode scanning, predictive expiry, multi-location sync, and waste analytics are future concepts and are removed from MVP scope.
 
-The transcript asked for discovery first, then a final spec. The previous model mostly skipped discovery and jumped straight to architecture. This guide restores that missing step and turns the idea into an implementation document a coding agent can execute.
+This guide replaces the earlier draft that mixed SQL-heavy completion logic, broader pantry-management scope, and recipe-coverage controls that the stitched UX does not actually collect.
 
-## 1. What You Were Actually Asking For
+## 1. Product Definition
 
-The real ask in the transcript was not just "build a meal planning app."
+ZeroShelf is not a recipe publisher and not a generic meal planner.
 
-It was:
+ZeroShelf is a recipe-selection system that:
 
-- validate whether this niche has room
-- identify what existing apps already do
-- figure out whether users would pay
-- define a premium line that feels fair but compelling
-- design a deterministic system that uses AI without trusting AI for math
-- make the app mobile-first, Android-first, and cross-platform
-- use Supabase heavily for data logic and state
-- make the product about grocery optimization, not recipe hosting
+- lets people choose external recipes they actually want to cook
+- uses semantic retrieval plus deterministic ingredient logic to narrow what they should pick next
+- completes the rest of the recipe set around those picks
+- builds a grocery list that tries to consume what gets purchased across the whole plan
+- explains why recommendations, additions, swaps, and leftovers happened
+- keeps lightweight progress tracking after the user starts the plan
 
-That means the core product is not "recipes from ingredients."
+The core promise is:
 
-The core product is:
+`Pick recipes you like. ZeroShelf makes the rest fit together so fewer ingredients get stranded.`
 
-`package-balanced meal planning`
+## 2. Product Truth From The Stitched UX
 
-The app should generate a sequence of meals whose combined shopping list is designed to fully consume what the user buys by the time the set is finished.
+The stitched export defines a very specific product loop:
 
-That is a sharper product than most competitors.
+1. Auth entry with `Sign in with Google` or `Continue as guest`
+2. Lightweight onboarding for taste, horizon, household size, kitchen baseline, equipment, and a premium pantry teaser
+3. A planner screen centered on compatibility, inventory impact, and `Suggested Additions`
+4. Recipe detail screens that explain `Why this fits your plan`
+5. A handoff step where the app completes the remaining plan around the user's selected recipes
+6. A finished-plan screen that clearly separates:
+   - `Selected by You`
+   - `Added by ZeroShelf`
+7. A grocery manifest
+8. An active-plan screen with progress, tasks, and early exit
+9. Account and premium upgrade states
 
-## 2. Market Read
+The UX also implies these implementation requirements:
 
-As of April 26, 2026, the current market is real but still fragmented.
+- recommendations need explanation objects, not just scores
+- external recipe source attribution is mandatory
+- the plan model needs relative meal blocks and tasks, not hard calendar scheduling
+- the grocery model needs estimated cost, aisle grouping, and verified-owned item states
+- the system must support reporting broken recipe sources
 
-### What existing products already prove
+## 3. Confirmed MVP Decisions
 
-- `Mealime` proves people pay for meal planning, recipe libraries, nutrition filters, and grocery list convenience.
-- `eMeals` proves users will subscribe for recurring meal planning tied to grocery shopping and pickup.
-- `Cooklist` proves pantry tracking, retailer matching, and pricing visibility are valuable.
-- `SideChef` proves users will pay for premium recipes inside a personalized plan.
-- `Intent` proves there is demand for autopilot meal planning around goals and preferences.
+### 3.1 What the user does and does not configure
 
-### What they do not appear to own
+The user configures:
 
-They do not clearly own the exact promise you care about:
+- plan horizon, such as 1 week, 2 weeks, or 3 weeks
+- target number of distinct recipes they want in the set
+- taste, dietary, effort, and equipment preferences
+- optional premium current-ingredient input
+- which recipes they explicitly want in the plan
 
-- a multi-meal plan designed around package exhaustion
-- ingredient reuse planned across the full set
-- grocery planning as the primary product, not just recipe discovery
+The user does not configure:
 
-That is your opening.
+- explicit lunch coverage counts
+- explicit dinner coverage counts
+- exact meal-slot-by-slot schedule targets
 
-### Competitive takeaway
+The app therefore produces:
 
-ZeroShelf should not position itself as:
+- a completed recipe set of the requested size
+- an estimated meal-coverage summary
+- a relative eating sequence with batch-friendly reuse
 
-- another recipe manager
-- another pantry scanner
-- another macro planner
+Coverage in MVP is estimated from recipe yield, eater count, recipe role, and batch fit. It is not a hard target constraint.
 
-It should position as:
+### 3.2 Premium model
 
-- the app that plans meals around what you should buy, not just what you can cook
-- the app that reduces grocery waste through package-aware planning
-- the app that turns "leftover ingredients" from a nuisance into a solved problem
+Premium includes:
 
-## 3. Would People Pay?
+- current-ingredient free-text pantry input
+- pantry-aware completion and grocery reduction
+- more than one completed plan
 
-Yes, but only if the app earns trust fast.
+Free tier includes:
 
-Users will not pay for "AI meal planning" by itself. That category is crowded and vague.
+- onboarding
+- recipe browsing
+- draft building
+- one completed plan and grocery manifest
 
-They may pay for:
+### 3.3 External recipe policy
 
-- saving money on wasted groceries
-- reducing weekly planning effort
-- getting family-sized plans that feel deliberate instead of random
-- having pantry-first planning once they trust the core engine
-- cost-aware grocery planning that feels tailored to a real store
+ZeroShelf does not host full instructions.
 
-### What has to be true for paid conversion
+Each recipe in the catalog must keep:
 
-The first generated set must feel materially better than what users can do in a notes app or with Mealime.
-
-That means the first experience must show:
-
-- clear plan title
-- distinct meals, not repeated variations
-- believable grocery total
-- an explanation of reuse across meals
-- an obvious reduction in waste
-
-If the user cannot immediately see why the set is smarter than a normal meal plan, paywall conversion will be weak.
-
-## 4. The Biggest Corrections To The Earlier Spec
-
-Some parts of the prior spec were directionally good. Some were risky.
-
-### Correction 1: "Zero Waste Guaranteed" is too strong
-
-Do not legally or operationally promise absolute zero waste.
-
-Why:
-
-- produce sizes vary by store
-- users substitute ingredients
-- users skip meals or eat out
-- recipes may not be followed in order
-- package sizes are not perfectly standardized
-
-Better product language:
-
-- `Designed to use what you buy across the full set`
-- `Package-balanced meal planning`
-- `Built to minimize grocery waste`
-
-You can still use "ZeroShelf" as the brand promise, but the app logic and copy should avoid an absolute legal guarantee.
-
-### Correction 2: AI should not generate the set itself
-
-The transcript already hinted at this, and it is correct.
-
-The set must be produced by deterministic logic. AI should only do:
-
-- set title
-- short summary
-- optional explanation copy
-- optional recipe import parsing after strong validation
-
-If the AI chooses the meal combination directly, you lose trust and reproducibility.
-
-### Correction 3: retailer-specific pricing is not a good MVP dependency
-
-The transcript asks for "things they can get at a local Walmart" and local pricing.
-
-That is useful, but it is not the right v1 dependency.
-
-The public Walmart developer docs I found are focused on Marketplace seller APIs, not a clean consumer grocery basket API. That makes live local pricing and package availability a risky foundation for launch.
-
-Recommended path:
-
-- v1: estimated national package costs
-- v1.1: regional price multipliers
-- v2: store-aware pricing if a reliable compliant data source exists
-
-### Correction 4: 1,000 recipes is not the right starting target
-
-For this product, normalized ingredient quality matters more than catalog size.
-
-A dirty set of 1,000 recipes is worse than a clean set of 250 to 400.
-
-Start with:
-
-- 250 to 400 highly normalized recipes
-- strong ingredient ontology
-- strong package catalog
-- well-tested solver behavior
-
-Then scale the recipe corpus.
-
-### Correction 5: the earlier household multiplier model is too crude
-
-The prior spec used:
-
-- adult male
-- adult female
-- child bands
-
-That is too coarse and not inclusive enough.
-
-Use serving units instead:
-
-- child small = `0.5`
-- child standard = `0.7`
-- teen light = `0.9`
-- adult light = `0.9`
-- adult standard = `1.0`
-- adult hearty = `1.25`
-
-This is better product design and better math.
-
-## 5. Product Strategy
-
-ZeroShelf should be built around five principles.
-
-### 5.1 Deterministic first
-
-Package matching, ingredient aggregation, pricing, and plan validation must be deterministic.
-
-### 5.2 Grocery-first, recipe-second
-
-The app exists to answer:
-
-`What should I buy so that I can cook a full set of meals without awkward leftovers?`
-
-The recipes are the means, not the destination.
-
-### 5.3 Link out for instructions
-
-This matches your transcript and is the correct scope.
-
-ZeroShelf should store:
-
-- canonical recipe metadata
-- normalized ingredient graph
-- prep time
-- tags
-- short description
 - source URL
+- source name
+- image
+- normalized ingredient data
+- compact metadata
 
-It should not try to become a full step-by-step cooking media platform in v1.
+When the user wants to cook, ZeroShelf links out to the original source. Users must also be able to report that a source page is broken or unavailable.
 
-### 5.4 Trust over novelty
+### 3.4 Leftover policy
 
-The output must feel explainable. Every set should tell the user:
+Zero leftover is still the optimization goal.
 
-- why these meals were grouped
-- which ingredients are reused
-- what gets used early because it is perishable
-- what the estimated cost is
+However, small leftovers are allowed if:
 
-### 5.5 Reuse and caching
-
-If two users ask for functionally equivalent plans, the system should reuse a cached template instead of rerunning the whole pipeline.
-
-## 6. The Product Definition
-
-### Core object: a Recipe Set
-
-A recipe set is a generated meal plan with:
-
-- a fixed meal count
-- a fixed household serving profile
-- a filtered recipe pool
-- a recommended order
-- a shopping list computed at package level
-- an estimated total cost
-- a waste score
-
-### Recommended MVP promise
-
-`Generate a family meal set whose groceries are planned to be fully used by the end of the set.`
-
-### Non-goals for MVP
-
-- snacks
-- social sharing
-- in-app cooking video hosting
-- live multi-store checkout
-- nutrition coaching
-- full pantry computer vision
-
-## 7. Questions The Previous Model Should Have Asked
-
-These are the product decisions the transcript implies but the earlier spec did not properly resolve.
-
-### 7.1 What counts as "used up"?
-
-Recommended answer:
-
-- all planned grocery items should be allocated across the set
-- pantry staples can be optionally excluded from strict exhaustiveness
-- non-perishable remainders can be tolerated only if they are marked pantry-safe
-
-### 7.2 Which ingredients are pantry staples?
-
-Define a configurable staple class:
-
-- oil
-- salt
-- pepper
-- common dry spices
-- flour
-- sugar
-
-These should be toggled in onboarding:
-
-- `I already keep common pantry staples`
-- `Plan every ingredient explicitly`
-
-### 7.3 Is the app US-only at launch?
-
-Recommended answer:
-
-- yes, US-only for MVP
-- English-only
-- one default retail environment
-
-### 7.4 Do all meals need to come from your catalog?
-
-Recommended answer:
-
-- yes for first generation quality
-- premium users can later import their own recipes into the candidate pool
-
-### 7.5 How strict should the solver be?
-
-Recommended answer:
-
-- first try exact package-balanced plans
-- if none exist, fall back to pantry-safe remainder plans
-- explain the fallback clearly
-
-### 7.6 Are users optimizing for money, time, or taste?
-
-You need all three, but not equally.
-
-Recommended default ranking:
-
-1. waste minimization
-2. plan coherence
-3. cost
-4. prep time
-5. novelty
-
-Users can later tune this.
-
-## 8. Recommended MVP Scope
-
-### Must-have
-
-- email + Google sign-in
-- onboarding with household and diet preferences
-- saved household presets
-- generate a recipe set
-- set detail view
-- grocery list with package quantities
-- per-meal ordering
-- estimated cost
-- free vs premium gating
-- one premium feature strong enough to convert
-
-### Nice-to-have for first paid tier
-
-- pantry priority
-- custom recipe URL import
-- alternate set regeneration
-- budget slider
-- prep-time slider
-
-### Push to v1.1 or later
-
-- live store-specific pricing
-- barcode pantry management
-- OCR pantry intake
-- collaborative family planning
-- advanced nutrition targets
-
-## 9. Recommended Premium Strategy
-
-The transcript's proposed price points are workable:
-
-- `$6/month`
-- `$15/3 months`
-- `$45/year`
-
-That pricing sits in a believable consumer productivity range.
-
-### Free tier recommendation
-
-Free should be enough to prove the concept, but not enough to replace premium.
-
-Recommended free tier:
-
-- complete onboarding
-- save 1 preset
-- preview generated sets
-- activate 1 plan at a time
-- 2 full generations per month
-- no pantry priority
-- no custom recipe import
-- no alternate set re-roll
-
-This is better than "only one grocery list ever" because users need enough use to trust the product.
-
-### Premium tier recommendation
-
-Premium unlocks:
-
-- unlimited generations
-- unlimited saved presets
-- pantry priority
-- custom recipe import
-- alternate set regeneration
-- budget optimization
-- expanded dietary controls
-- priority support
-- early access to store-aware pricing when available
-
-### Why pantry priority is a good premium feature
-
-It is valuable, complex, and clearly feels "smarter" than the free tier.
-
-It also increases solver complexity enough that charging for it is rational.
-
-## 10. The Core Experience
-
-### 10.1 Onboarding
-
-You were correct that onboarding needs to ask a lot, and that users should be able to save presets.
-
-Recommended onboarding steps:
-
-1. Household
-2. Meal horizon
-3. Meal types
-4. Dietary exclusions
-5. Cuisine preferences
-6. Budget preference
-7. Pantry staples toggle
-8. Save preset
-
-### 10.2 Home feed
-
-The transcript suggests a carousel of set cards. That is viable, but it should not be random.
-
-The home feed should show:
-
-- best fit set
-- lower-cost alternative
-- quicker-prep alternative
-- more adventurous alternative
-
-This makes the options feel intentionally distinct.
-
-Each card should show:
-
-- set title
-- meal count
-- household size summary
-- total cost
-- cost per serving
-- waste score
-- tags like `Quick`, `Budget`, `Kid-Friendly`, `Vegetarian`
-
-### 10.3 Set detail
-
-This screen is where trust is won.
-
-It should include:
-
-- set summary
-- why it was chosen
-- ordered meals
-- ingredient reuse explanation
-- grocery list grouped by aisle
-- package quantities
-- pantry-safe items clearly labeled
-- expected cost per meal
-
-### 10.4 Grocery list
-
-This is the real product, not a side effect.
-
-The list should show:
-
-- package item
-- quantity to buy
-- which meals use it
-- whether it is perishable
-- when it gets used first
-
-### 10.5 Plan completion
-
-When a user finishes the set:
-
-- mark plan completed
-- ask if anything was left over
-- capture which items remained
-- use this as feedback for the solver
-
-This loop is critical. It gives you real quality data.
-
-## 11. The Solver: The Real Product Engine
-
-This is the heart of ZeroShelf.
-
-### 11.1 Inputs
-
-The deterministic engine takes:
-
-- household serving units
-- meal count
-- duration
-- meal types
-- dietary filters
-- cuisine preferences
-- budget preference
-- pantry staples mode
-- pantry priority items if premium
-- recipe include/exclude history
-- optional store or pricing market
-
-### 11.2 Canonical request signature
-
-Before generation, build a normalized request hash:
-
-- sorted dietary tags
-- normalized serving unit total
-- meal count
-- cuisine preferences
-- pantry mode
-- budget band
-- pricing market
-
-This hash is used for:
-
-- cache lookup
-- analytics
-- template reuse
-
-### 11.3 Candidate retrieval
-
-Pull a candidate pool from curated recipes using:
-
-- diet filters
-- prep time bands
-- meal type tags
-- cuisine tags
-- recent-history exclusion
-
-Do not start with a random pool of 50. That is too naive.
-
-Use a staged retrieval strategy:
-
-1. strict filter match
-2. diversity balancing
-3. candidate scoring
-4. shortlist into solver
-
-### 11.4 Ingredient normalization
-
-Every recipe ingredient must map to:
-
-- a canonical ingredient
-- a normalized unit
-- an edible quantity
-- an optional package family
-
-Example:
-
-- `1 bunch cilantro`
-- `0.5 bunch cilantro`
-- `30g cilantro`
-
-all need to map into a canonical model.
-
-Without this layer, "zero waste" is fake.
-
-### 11.5 Package catalog
-
-The engine cannot reason only in recipe quantities. It must reason in buyable packages.
-
-Each buyable item should have:
-
-- canonical ingredient id
-- package size
-- unit
-- retailer market or default market
-- estimated price
-- perishability class
-- pantry-safe flag
-
-Example:
-
-- black beans, 15 oz can
-- pasta, 16 oz box
-- baby spinach, 5 oz clamshell
-
-### 11.6 Plan scoring
-
-For each candidate combination, compute:
-
-- package residue score
-- perishability risk score
-- budget score
-- prep time score
-- repetition penalty
-- cuisine diversity score
-
-Recommended weighted objective:
-
-```text
-final_score =
-  waste_score * 0.45 +
-  perishability_score * 0.20 +
-  cost_score * 0.15 +
-  diversity_score * 0.10 +
-  prep_time_score * 0.10
-```
-
-### 11.7 Scheduling
-
-The set is not done when recipes are selected.
-
-It must then be ordered.
-
-Scheduling rules:
-
-- shortest shelf life ingredients get used earlier
-- uncooked proteins earlier than pantry meals
-- fresh herbs and greens near the front
-- frozen and canned meals can move later
-- repeated ingredients should be clustered early enough to avoid spoilage but not feel repetitive
-
-### 11.8 Solver fallback levels
-
-Use explicit generation tiers:
-
-#### Tier A
-
-Exact package-balanced plan.
-
-#### Tier B
-
-Plan with only pantry-safe non-perishable remainder.
-
-#### Tier C
-
-Plan with tiny remainder under a strict threshold and explicit user disclosure.
-
-If no set passes Tier C, do not fake it. Return:
-
-- no valid plan
-- nearest alternatives
-- what constraint caused failure
-
-### 11.9 AI usage
-
-After the deterministic engine locks a set, AI can generate:
-
-- title
-- summary
-- "why this works" explanation
-
-Use structured JSON output only.
-
-Do not let AI return ingredient math or list quantities.
-
-## 12. How To Make Sets Feel Distinct
-
-You explicitly cared about uniqueness and distinctness. That is correct.
-
-Add hard diversity rules:
-
-- no more than 2 meals with the same primary protein
-- no more than 2 meals from the same cuisine cluster
-- no duplicate starch base in consecutive meals
-- at least one novelty dimension per alternative set
-
-Alternative set types:
-
-- cheapest
-- fastest
-- most family-friendly
-- more adventurous
-
-This makes the carousel feel useful rather than repetitive.
-
-## 13. Data Architecture
-
-The earlier SQL sketch was too small for the real problem.
-
-Use a more deliberate schema.
-
-## 13.1 Schema domains
-
-Separate your database into logical areas:
-
-- `public` for user-owned app data exposed through Supabase APIs
-- `catalog` for curated recipe and ingredient data
-- `billing` for subscription state and webhook events
-- `ops` for generation jobs, logs, and audits
-
-This is cleaner than throwing everything into `public`.
-
-## 13.2 Core tables
-
-### User and preferences
-
-- `public.profiles`
-- `public.household_presets`
-- `public.user_dietary_preferences`
-- `public.user_recipe_exclusions`
-- `public.user_pantry_items`
-- `public.user_saved_sets`
-
-### Catalog
-
-- `catalog.ingredients`
-- `catalog.ingredient_aliases`
-- `catalog.ingredient_units`
-- `catalog.package_catalog`
-- `catalog.recipes`
-- `catalog.recipe_sources`
-- `catalog.recipe_ingredients`
-- `catalog.recipe_tags`
-- `catalog.recipe_media`
-
-### Generated planning
-
-- `ops.generation_requests`
-- `ops.set_templates`
-- `ops.set_template_recipes`
-- `ops.set_template_grocery_items`
-- `public.user_set_instances`
-- `public.user_set_meals`
-- `public.user_set_checkoffs`
-
-### Billing
-
-- `billing.customer_entitlements`
-- `billing.revenuecat_events`
-- `billing.paywall_impressions`
-
-### Import pipeline
-
-- `ops.recipe_import_jobs`
-- `ops.recipe_import_results`
-
-## 13.3 Important schema concept: templates vs user instances
-
-This is the key caching design.
-
-### Set templates
-
-Global reusable generated outputs keyed by normalized request signature.
-
-Contain:
-
-- chosen recipe ids
-- grocery math
-- cost snapshot
-- waste score
-- generated copy
-
-### User set instances
-
-User-specific saved plan records.
-
-Contain:
-
-- template id
-- user id
-- preset used
-- pantry overrides
-- created at
-- completion state
-
-This avoids recomputing the same plan for every user.
-
-## 13.4 RLS model
-
-RLS should be simple for user data and strict for internal data.
-
-### Exposed user-owned tables
-
-Enable RLS on:
-
-- profiles
-- presets
-- pantry items
-- saved sets
-- checkoffs
-
-Rule:
-
-- users read and write only their own rows
-
-### Internal system tables
-
-Do not expose catalog write access or billing internals directly to clients.
-
-Use:
-
-- private schemas
-- service-role access
-- security-invoker views or RPCs when needed
-
-## 14. Supabase Responsibilities
-
-You wanted to "fully utilize everything Supabase provides." That is good, but it needs discipline.
-
-### Use Postgres for invariants
-
-Good DB responsibilities:
-
-- profile bootstrap on auth user creation
-- updated_at timestamps
-- entitlement snapshot updates
-- free-tier limits
-- normalized status transitions
-
-### Use Edge Functions for orchestration
-
-Good Edge Function responsibilities:
-
-- generate set
-- import recipe
-- sync subscription state
-- send transactional emails
-- call Gemini
-
-### Do not bury product logic in triggers
-
-The solver, recipe parsing pipeline, and pricing orchestration should not live in opaque trigger chains.
-
-They belong in tested TypeScript.
-
-## 15. Required Edge Functions
-
-### `generate-set`
-
-Authenticated function that:
-
-- validates entitlement
-- normalizes request
-- checks cache
-- runs solver if needed
-- stores template and user instance
-- returns set detail
-
-### `regenerate-set-variant`
-
-Creates meaningful alternates:
-
-- cheaper
-- faster
-- lower waste
-- different cuisine mix
-
-### `import-recipe-url`
-
-Premium only.
-
-Flow:
-
-- fetch URL
-- extract page content
-- parse structured recipe fields
-- normalize ingredients
-- validate source
-- store as user-private recipe or candidate
-
-### `revenuecat-webhook`
-
-Do not put subscription truth behind the website if you can avoid it.
-
-Better design:
-
-- RevenueCat webhook hits a backend endpoint close to your source of truth
-- update `billing.customer_entitlements`
-- mirror `is_premium` or active entitlement state into app-visible tables
-
-This can be a Supabase Edge Function or another dedicated backend endpoint, but it should not depend on the marketing site being healthy.
-
-### `welcome-email`
-
-Optional, but if used:
-
-- trigger on signup or first premium conversion
-- send via Resend
-
-## 16. AI Design
-
-### 16.1 Gemini role
-
-Use Gemini only for:
-
-- structured recipe parsing during imports
-- structured set packaging copy
-- maybe semantic clustering or fallback search
-
-### 16.2 Model choice
-
-As of April 26, 2026, Google's structured output docs show support for:
-
-- `Gemini 3.1 Pro Preview`
-- `Gemini 3 Flash Preview`
-- `Gemini 2.5 Pro`
-- `Gemini 2.5 Flash`
-- `Gemini 2.5 Flash-Lite`
-
-For production metadata generation, prefer a stable model unless you have benchmark evidence that a preview model materially improves output quality for your schema.
-
-### 16.3 Structured output
-
-Always require:
-
-- JSON response MIME type
-- explicit schema
-- no free-form ingredient math
-
-### 16.4 Cache all AI outputs
-
-Store:
-
-- prompt version
-- model id
-- request hash
-- structured response
-- parse validation result
-
-This gives you reproducibility and lets you invalidate older generations later.
-
-## 17. Recipe Ingestion Strategy
-
-This is another area where the previous spec was too casual.
-
-### 17.1 Do not scrape everything just because you can
-
-You need to think about:
-
-- terms of use
-- licensing
-- whether you are storing full instructions or just structured metadata
-- whether you can display images from third-party sites
-
-### 17.2 Safer launch strategy
-
-Use a blended catalog:
-
-- open-license recipes
-- manually curated recipes
-- user-imported recipes
-
-### 17.3 Why 250 clean recipes beats 1,000 messy ones
-
-The solver needs:
-
-- reliable ingredient normalization
-- consistent yields
-- coherent meal tags
-- reusable ingredient families
-
-Messy recipes destroy the planning engine.
-
-### 17.4 Import pipeline
-
-For every imported recipe:
-
-1. scrape raw content
-2. parse title, yield, ingredients, source URL
-3. normalize ingredient names
-4. convert units
-5. assign package families
-6. detect missing fields
-7. quarantine low-confidence imports
-
-Do not auto-promote bad imports into the main catalog.
-
-## 18. Pricing And Grocery Data
-
-### 18.1 MVP pricing model
-
-Start with package-level estimated costs in the catalog.
-
-Each package entry stores:
-
-- package size
-- default cost
-- optional region multiplier
-- last updated timestamp
-
-### 18.2 Cost outputs
-
-The app should show:
-
-- estimated total basket
-- estimated cost per serving
-- top expensive items
-- cheaper alternate set if available
-
-### 18.3 Retailer-specific roadmap
-
-If you later introduce store-aware pricing, represent price layers separately:
-
-- default catalog price
-- market-adjusted price
-- retailer-specific price
-- date-effective snapshot
-
-This keeps user-visible prices explainable.
-
-## 19. Mobile App Architecture
-
-Use Expo and Expo Router, as requested.
-
-### 19.1 Project stack
-
-Recommended app stack:
-
-- Expo
-- Expo Router
-- TypeScript
-- NativeWind
-- TanStack Query
-- Zustand for limited client state
-- React Hook Form + Zod
-- Supabase JS
-- RevenueCat
-- expo-secure-store
-- expo-image
-- FlashList
-- Sentry
-
-### 19.2 State split
-
-Use Query for:
-
-- server state
-- generated sets
-- grocery list
-- entitlement state
-- profile data
-
-Use Zustand only for:
-
-- onboarding wizard local state
-- temporary filters
-- paywall UI state
-
-Do not store all app data in Zustand.
-
-### 19.3 Suggested route tree
-
-```text
-app/
-  _layout.tsx
-  (auth)/
-    sign-in.tsx
-    complete-profile.tsx
-  (app)/
-    home.tsx
-    preset/
-      new.tsx
-      [presetId].tsx
-    set/
-      [setId].tsx
-      [setId]/grocery.tsx
-      [setId]/meals.tsx
-    pantry/
-      index.tsx
-    account/
-      index.tsx
-      billing.tsx
-  modal/
-    paywall.tsx
-    import-recipe.tsx
-```
-
-### 19.4 Screen responsibilities
-
-#### `home`
-
-- shows generated set cards
-- lets user choose preset
-- exposes filters and alternate generation
-
-#### `set detail`
-
-- explains plan logic
-- shows meals in order
-- provides CTA to activate or save
-
-#### `grocery`
-
-- package-level checklist
-- grouped by aisle
-- shows meal usage mapping
-
-#### `pantry`
-
-- premium feature
-- lets user add pantry items
-- marks staples vs perishable inventory
-
-#### `billing`
-
-- surfaces entitlement state
-- manages upgrade and restore
-
-## 20. Auth And Subscription Design
-
-### 20.1 Auth
-
-Use:
-
-- email/password or magic link
-- Google sign-in
-
-Supabase officially supports Google for web and native applications, including Expo React Native. That aligns with your stack.
-
-### 20.2 Subscription
-
-RevenueCat is the correct choice.
-
-Important implementation note:
-
-- real purchase flows require an Expo development build for testing
-- do not expect complete purchase validation in Expo Go
-
-### 20.3 Entitlement source of truth
-
-Store entitlement state in your DB after webhook processing.
-
-The client should not trust only local SDK state for access control.
-
-Use:
-
-- RevenueCat SDK for immediate UX
-- backend entitlement table for authoritative checks
-
-## 21. Web Companion Site
-
-The website exists for compliance and funnel support, not as the operational backend for the app.
-
-### Required pages
-
-- landing page
-- privacy policy
-- terms
-- delete account instructions
-- contact/support
-
-### Optional pages
-
-- FAQ
-- waitlist or launch updates
-- feature explainer pages for ads
-
-### Recommended boundary
-
-Keep the site simple:
-
-- Next.js App Router
-- static marketing
-- support pages
-- optional Resend contact capture
-
-Do not put core mobile business logic here unless there is a good operational reason.
-
-## 22. Email Design
-
-Use Resend for:
-
-- welcome email
-- premium upgrade confirmation
-- support acknowledgements
-
-Good event triggers:
-
-- user signs up
-- user converts to premium
-- user imports first recipe
-- user completes first plan
-
-Keep emails short and product-anchored.
-
-## 23. Analytics
-
-You need analytics from day one or you will not know whether the solver is actually good.
-
-Track:
-
-- onboarding completion rate
-- first generation success rate
-- time to first saved set
-- first grocery view rate
-- free to premium conversion
-- premium feature usage
-- plan completion rate
-- reported leftover rate
-- manual edit rate after generation
-
-The most important metric is not raw retention. It is:
-
-`percentage of plans completed with low reported leftovers`
-
-That is the product truth signal.
-
-## 24. Testing Strategy
-
-This app will fail if the solver is not tested heavily.
-
-### 24.1 Unit tests
-
-Test:
-
-- serving unit scaling
-- ingredient normalization
-- package matching
-- residue scoring
-- perishability scheduling
-
-### 24.2 Golden fixtures
-
-Create fixed fixture households and recipe pools.
+- they are quantified
+- the user sees them before starting the plan
+- the system explains the tradeoff
+- the system provides a practical extra-use note when possible
 
 Examples:
 
-- family of 4, 10 dinners, no pantry
-- couple, 14 lunches, vegetarian
-- family, budget-low, kid-friendly
-- premium user with pantry eggs, rice, onions, pasta
+- `You will likely have about 15% of the cilantro left. Use extra as garnish on Taco Bowls and Enchiladas if you want to reduce that remainder.`
+- `About 0.5 cup of broth may remain after this set. Acceptable remainder because swapping would add 4 new items.`
 
-The same inputs should produce stable valid outputs unless the underlying catalog changes.
+## 4. MVP Flow
 
-### 24.3 Edge function tests
+## 4.1 Welcome and identity
 
-Contract test:
+The app starts with:
 
-- request validation
-- auth
-- cache hit behavior
-- cache miss behavior
-- fallback tiers
-- webhook processing
+- Google sign-in
+- guest entry
 
-### 24.4 RLS tests
+Guest mode should still create a durable owner identity for drafts and plans. Prefer a device-scoped guest owner id or equivalent anonymous auth pattern so the rest of the system does not need a separate data model.
 
-Verify users cannot:
+## 4.2 Onboarding
 
-- read other users' pantry items
-- access other users' plans
-- mutate billing tables
+Onboarding should persist a reusable preset with:
 
-### 24.5 End-to-end mobile tests
+- horizon_days
+- target_recipe_count
+- eater_count
+- appetite_profile
+- preferred cuisines
+- dietary boundaries
+- effort level
+- max prep time
+- baseline pantry assumptions
+- equipment availability
 
-Flow coverage:
+Replace the earlier adults / teens / children calorie model with:
 
-- sign in
+- `eater_count integer`
+- `appetite_profile enum(low, normal, high)`
+
+That is easier to explain, easier to store, and still supports meal-yield estimation.
+
+## 4.3 Premium pantry teaser
+
+The stitched UX makes `Current Ingredients` a locked premium screen. Keep that behavior.
+
+The free user sees:
+
+- the feature
+- what it would do
+- that the system can parse loose pantry text into structured inventory
+- a skip action
+
+Premium users can attach a pantry snapshot to completion requests. Free users cannot.
+
+## 4.4 Recipe discovery
+
+The planner screen should show:
+
+- current draft efficiency
+- suggested additions
+- why a suggestion is good
+- how many new items it introduces
+- a strong completion CTA once the user is close to their target recipe count
+
+Discovery is not a raw infinite feed. It is a compatibility engine around the current draft.
+
+## 4.5 Recipe detail
+
+The recipe detail screen needs to support:
+
+- source image
+- prep time
+- servings
+- ingredient list
+- inventory status indicators such as `IN DRAFT` or `REQ`
+- fit reasons like grocery reuse or meal-prep fit
+- `Add to Plan`
+- `View full recipe`
+
+This means the backend needs both:
+
+- normalized ingredient rows for math
+- compact UI explanation rows for display
+
+## 4.6 Plan completion
+
+When the user asks ZeroShelf to finish the plan:
+
+- all user-picked recipes become locked
+- the system can add recipes until the target recipe count is reached
+- the system may propose swaps if the draft is obviously wasteful
+- the system may disclose small leftovers if no cleaner solution exists
+
+## 4.7 Finished plan
+
+The finished plan must persist:
+
+- summary metrics such as estimated cost, estimated meals covered, and reuse score
+- which recipes were selected by the user
+- which recipes were added by ZeroShelf
+- explanation notes for system-added recipes
+- a relative schedule with repeated-use blocks like `Days 1-3 Lunch`
+
+## 4.8 Grocery manifest
+
+The grocery manifest must persist:
+
+- items to buy
+- items considered already owned
+- aisle or section grouping when available
+- estimated quantity display
+- estimated total cost
+- price / accuracy confidence
+
+## 4.9 Active plan
+
+Starting a plan should create an `active` state.
+
+The active-plan system needs:
+
+- progress counters
+- today's or next meal block
+- checklist tasks such as shopping, prep, or cook
+- `Finish Plan Early`
+
+It must not require hard dates.
+
+Store relative sequence blocks and task status. The UI can render `Day 1`, `Day 2`, and so on based on plan progression, not calendar dates.
+
+## 5. Non-Negotiable Technical Principles
+
+### 5.1 LLMs do not own grocery math
+
+Gemini may help with:
+
+- recipe-page normalization
+- semantic search embeddings
+- converting deterministic facts into UI copy
+- generating leftover-use suggestions from explicit facts
+
+Gemini may not decide:
+
+- grocery quantities
+- package counts
+- leftover percentages
+- plan feasibility
+- final recipe inclusion
+
+Those stay deterministic.
+
+### 5.2 User selections are first-class constraints
+
+If the user chose a recipe, the planner may:
+
+- keep it
+- build around it
+- propose a swap
+- disclose leftovers
+
+The planner may not silently remove it.
+
+### 5.3 Premium pantry input is optional
+
+The system must produce a valid plan without pantry input.
+
+Premium inventory improves the result but must never be required for a basic completion.
+
+### 5.4 Explanations are part of the product
+
+The UX is built around trust.
+
+That means the system must generate structured reasons for:
+
+- recipe compatibility
+- system-added recipes
+- swap suggestions
+- leftover disclosures
+
+### 5.5 External source reliability must be managed
+
+Because ZeroShelf links out permanently, source health is part of the catalog system, not an edge case.
+
+## 6. Recommended Architecture
+
+## 6.1 Stack
+
+- Mobile app: Expo + Expo Router + TypeScript
+- Database: Supabase Postgres
+- Vector search: pgvector inside Supabase
+- Embedding automation: Postgres triggers + `pg_net` + Supabase Edge Functions
+- AI inference: Gemini 3 Flash family for structured generation, extraction, and completion
+- Completion runtime: Supabase Edge Functions + Postgres RPC + typed TypeScript persistence
+- Realtime updates: optional later, not required for MVP completion
+- File / raw source storage: Supabase Storage for source snapshots if needed
+
+## 6.2 Why this split is the right complexity
+
+Keep embeddings database-native because:
+
+- recipe rows own their vectors
+- insert / update behavior can be automated at the data layer
+- search RPCs stay close to the data
+
+Keep final completion inside Supabase because:
+
+- the app only needs one server-side platform to ship and monitor
+- plan completion can run as an authenticated Edge Function without another deployment target
+- Postgres can stay responsible for canonical data, idempotency, and persistence
+- Gemini can handle selection, extraction, and explanation tasks through structured outputs while TypeScript enforces recipe-count, ownership, and storage rules
+
+## 6.3 High-level services
+
+### Mobile app
+
+Responsibilities:
+
 - onboarding
-- generate set
-- activate plan
-- open grocery list
-- trigger paywall
-- upgrade
-- restore purchases
+- draft interactions
+- recipe browsing and detail views
+- invoking search and completion endpoints
+- showing completion, grocery, and active-plan states
 
-## 25. Recommended Delivery Phases
+The mobile app should never:
 
-### Phase 0: discovery lock
+- generate embeddings
+- call Gemini directly
+- calculate quantities
+- decide which system recipes to add
 
-Decide and document:
+### Supabase Postgres
 
-- strictness of waste logic
-- staple policy
-- free tier rules
-- premium line
-- launch geography
+Responsibilities:
 
-### Phase 1: data foundation
+- catalog persistence
+- preset persistence
+- draft persistence
+- plan persistence
+- grocery persistence
+- active-plan state
+- embedding columns and indexes
+- embedding job queue
+- source-health tables
+- paywall and entitlement state
 
-Build:
+### Supabase Edge Functions
 
-- ingredient ontology
-- package catalog
-- curated recipe schema
-- import quarantine pipeline
+Responsibilities:
 
-### Phase 2: solver MVP
+- Gemini API calls
+- secure query-embedding generation
+- secure explanation generation
+- secure recipe-page extraction calls
+- synchronous plan completion
+- grocery aggregation and leftover disclosure persistence
+- handling user-reported broken sources
 
-Build:
+### Catalog ingestion path
 
-- deterministic planner
-- scoring
-- fallback tiers
-- template caching
+Responsibilities:
 
-No AI title generation yet if it slows delivery.
+- source recipe import
+- structured data fetch such as JSON-LD when available
+- Gemini-based normalization when source data is incomplete
+- ingredient normalization
+- URL health checks
 
-### Phase 3: mobile MVP
+## 7. Domain Model
 
-Build:
+## 7.1 Preset
 
-- auth
-- onboarding
-- home feed
-- set detail
-- grocery list
+A preset is the reusable planning profile.
 
-### Phase 4: monetization
+Core fields:
 
-Add:
+- name
+- horizon_days
+- target_recipe_count
+- eater_count
+- appetite_profile
+- cuisines
+- dietary_tags
+- max_prep_minutes
+- effort_level
+- baseline pantry items
+- equipment
 
-- RevenueCat
-- entitlement sync
-- premium gating
-- paywall
+## 7.2 Recipe source
 
-### Phase 5: AI packaging
+A recipe source represents the external URL and its health.
 
-Add:
+Core fields:
 
-- title generation
-- summary generation
-- import recipe parsing
+- source_url
+- canonical_url
+- source_domain
+- source_name
+- source_status
+- last_http_status
+- last_checked_at
+- broken_report_count
+- last_content_hash
 
-### Phase 6: website and compliance
+## 7.3 Recipe catalog entry
 
-Build:
+A recipe catalog row represents the normalized summary ZeroShelf uses internally.
 
-- landing
-- privacy
-- terms
-- delete account
-- support
+Core fields:
 
-### Phase 7: quality pass
+- title
+- image_url
+- source_url
+- servings_default
+- prep_time_minutes
+- meal_role
+- meal_prep_score
+- lunch_fit_score
+- dinner_fit_score
+- max_repeat_uses
+- cuisine tags
+- dietary tags
+- equipment tags
+- embedding
 
-Run:
+## 7.4 Draft
 
-- solver correctness pass
-- pricing sanity pass
-- Android QA
-- subscription QA
-- analytics validation
+A draft is the user's selected recipe set before completion.
 
-## 26. What The Coding Agent Should Build First
+Core fields:
 
-If implementation starts immediately, this is the correct order:
+- preset_id
+- target_recipe_count
+- selected_recipe_count
+- selected recipes in order
+- draft status
 
-1. create the ZeroShelf monorepo or app folder structure
-2. define the database schemas and migrations
-3. define the ingredient ontology and package catalog format
-4. implement the deterministic solver in isolation with tests
-5. build the `generate-set` edge function
-6. build mobile auth and onboarding
-7. wire the home feed and set detail to real generated data
-8. add grocery list rendering
-9. add RevenueCat and free-tier gating
-10. add pantry priority
-11. add recipe import
-12. add website and support pages
+## 7.5 Completion request
 
-That sequence protects the core product. If you build UI first or AI first, you will hide the hardest problem instead of solving it.
+A completion request freezes the current draft and asks the planner to finish it.
 
-## 27. Final Product Recommendation
+Core fields:
 
-The idea is viable.
+- draft_id
+- optional inventory_snapshot_id
+- planner_version
+- request_hash
+- status
+- failure_reason
 
-The strongest part is not "AI meal plans." It is the narrower promise:
+## 7.6 Finished plan
 
-- meal planning that is package-aware
-- grocery planning that reduces leftover waste
-- a product that links meal selection to actual purchase exhaustion
+A finished plan is the solved output before the user starts tracking it.
 
-That is differentiated enough to build around.
+Core fields:
 
-The main risk is not whether the UI can be built. The main risk is whether the data model and solver are precise enough to earn trust.
+- title
+- target_recipe_count
+- selected_recipe_count
+- added_recipe_count
+- estimated_meals_covered
+- estimated_total_cost
+- reuse_score
+- leftover_disclosure
+- recipe assignments
+- explanation notes
+- relative schedule blocks
+- grocery manifest
 
-That is why the implementation should start with:
+## 7.7 Active plan
 
-- normalized ingredient data
-- package catalogs
-- deterministic scoring
-- strong testing
+An active plan is a started plan with progress.
 
-Only after that should the AI polish layer and premium features expand.
+Core fields:
 
-## 28. Source Links
+- plan_id
+- state
+- current_block_index
+- task status
+- started_at
+- ended_at
 
-Market and competitor references:
+No hard calendar dates are required for MVP.
 
-- Mealime Pro features: https://support.mealime.com/article/79-mealime-pro
-- eMeals pricing: https://support.emeals.com/portal/en/kb/articles/emeals-cost
-- Cooklist app overview: https://cooklist.com/cooklist-app
-- SideChef Premium pricing and positioning: https://www.sidechef.com/premium/
-- Intent positioning: https://www.intentapp.com/
+## 7.8 Billing entitlement
 
-Technical references:
+Entitlements answer:
 
-- Supabase Google auth: https://supabase.com/docs/guides/auth/social-login/auth-google
-- Supabase Edge Functions: https://supabase.com/docs/guides/functions
-- RevenueCat with Expo: https://www.revenuecat.com/docs/getting-started/installation/expo
-- Resend with Next.js: https://resend.com/docs/send-with-nextjs
-- Gemini structured output docs: https://ai.google.dev/gemini-api/docs/structured-output
-- Expo Router intro: https://docs.expo.dev/router/introduction/
-- create-expo-app docs: https://docs.expo.dev/more/create-expo/
+- can this owner finish another free plan?
+- can this owner attach premium pantry input?
+- does this owner have premium access now?
 
+## 8. Search and Compatibility Engine
+
+## 8.1 Search objective
+
+The search system does not try to find recipes that are merely similar.
+
+It tries to find recipes that are:
+
+- semantically adjacent enough to fit the user's taste
+- ingredient-compatible with the current draft
+- efficient in terms of added items
+- plausible for repeated eating
+- valid for the preset's equipment and dietary boundaries
+
+## 8.2 Canonical embedding input
+
+Each recipe embedding should be built from stable recipe facts, not visual copy.
+
+Preferred format:
+
+```text
+title: Chicken Taco Bowls
+meal_role: lunch
+cuisines: mexican
+ingredients: chicken breast, lime, cilantro, sour cream, taco seasoning, black beans, rice
+```
+
+Rules:
+
+- ingredients should be canonical and comma-separated in a stable order
+- include title for context
+- do not include marketing descriptions
+- do not include explanation copy or source-site prose
+
+## 8.3 pgvector setup
+
+Use Supabase Postgres with:
+
+- `vector` extension
+- `pg_net` extension
+- `vector(768)` columns
+
+Use `gemini-embedding-001` with `outputDimensionality = 768`.
+
+768 dimensions are the practical default here because Google documents 768 as a recommended embedding size and it keeps storage and index costs reasonable while still supporting semantic retrieval.
+
+## 8.4 Search flow
+
+1. Client asks for recommendations for a draft or for similar recipes to a chosen recipe.
+2. Edge Function builds a query string from the draft state.
+3. Edge Function requests a Gemini query embedding.
+4. Edge Function calls a Postgres RPC such as `match_recipes`.
+5. SQL returns an oversampled candidate set from the vector index.
+6. Deterministic compatibility scoring narrows the final list.
+7. Explanation generation turns the deterministic facts into UI copy.
+
+## 8.5 Why oversampling matters
+
+Supabase documents that IVFFlat and HNSW can return fewer filtered rows than requested if you apply restrictive filters after the vector search.
+
+To avoid weak result sets:
+
+- fetch more rows than the UI needs
+- then apply ingredient and preset filters
+- then rerank
+
+For example, ask the vector layer for 50 rows even if the UI only needs 10.
+
+## 8.6 Deterministic recommendation scoring
+
+Compatibility ranking should combine:
+
+- vector distance
+- shared ingredient count
+- new ingredient count
+- baseline pantry fit
+- equipment fit
+- dietary fit
+- meal-prep fit
+- repeated-use potential
+- source health
+
+Sample weighted score:
+
+```text
+compatibility_score =
+  semantic_fit_score * 0.25 +
+  shared_ingredient_score * 0.25 +
+  low_new_item_score * 0.15 +
+  meal_prep_fit_score * 0.15 +
+  pantry_fit_score * 0.10 +
+  source_health_score * 0.05 +
+  diversity_score * 0.05
+```
+
+The exact weights should be tuned with fixtures, but the architecture should assume hybrid scoring from day one.
+
+## 9. Gemini-Assisted Completion Engine
+
+## 9.1 Completion goal in MVP
+
+The completion engine does not fill explicit lunch and dinner quotas in MVP.
+
+It does this instead:
+
+- respects the user's locked picks
+- reaches the preset's target recipe count
+- prefers candidates that reuse draft ingredients, baseline items, and premium pantry items
+- estimates repeated meal use from servings and repeat limits
+- produces relative plan blocks instead of dated meals
+- discloses leftovers honestly instead of promising perfect zero waste
+
+This matches the stitched UX and keeps the system simple enough to ship entirely on Supabase.
+
+## 9.2 Completion architecture
+
+Completion is a single authenticated Edge Function, not a separate worker tier.
+
+The flow is:
+
+1. Load the preset, draft, selected recipes, and optional pantry snapshot from Postgres.
+2. Load vector-ranked candidate recipes from Postgres.
+3. Build a constrained JSON payload that includes:
+   - locked recipes
+   - candidate recipes
+   - target recipe count
+   - ingredient overlap signals
+   - pantry hints
+   - baseline items
+4. Call Gemini structured output to choose added recipes, plan blocks, tasks, leftover disclosures, and optional swap suggestions.
+5. Enforce hard rules in TypeScript before persisting:
+   - locked recipes must remain
+   - added recipes must come from the allowed candidate list
+   - added recipes are capped to the remaining recipe slots
+6. Build the grocery list from normalized ingredients plus retail SKU metadata.
+7. Persist the finished plan, grocery items, blocks, tasks, and swap rows in Postgres.
+
+Gemini is responsible for constrained selection and explanation.
+
+Postgres plus Edge Function code remain responsible for:
+
+- ownership and entitlement checks
+- idempotency via `request_hash`
+- exact row persistence
+- grocery quantity aggregation
+- package-count estimation
+- price rollups
+- plan lifecycle state
+
+## 9.3 Required inputs
+
+- preset
+- locked recipes
+- target recipe count
+- normalized ingredients for selected recipes
+- candidate recipes from vector search plus deterministic reranking
+- retail SKU metadata for normalized ingredients
+
+Optional premium input:
+
+- current pantry snapshot
+
+## 9.4 Hard rules enforced after Gemini output
+
+- Locked recipes are never removed.
+- Added recipes must belong to the candidate set.
+- The final plan cannot exceed `target_recipe_count`.
+- Broken, removed, or review-required sources are filtered before completion input is built.
+- Grocery rows are always rebuilt from catalog ingredients and SKU data, never copied from model text.
+
+## 9.5 Estimated coverage model
+
+Because the user does not input explicit coverage targets, coverage is estimated.
+
+Suggested formula:
+
+```text
+estimated_meal_uses =
+max(
+  1,
+  min(
+    max_repeat_uses,
+    round(servings_default / eater_count)
+  )
+)
+```
+
+This is how the app can truthfully say things like:
+
+- `Good for 3 make-ahead lunches`
+- `Likely covers 2 dinners`
+
+without pretending the user configured exact slots in advance.
+
+## 9.6 Grocery and package handling
+
+The MVP completion path does not run full mathematical optimization.
+
+Instead it:
+
+- aggregates normalized ingredient quantities across the finalized recipe set
+- subtracts pantry quantities when a premium snapshot exists
+- skips baseline items
+- selects the cheapest known SKU per normalized ingredient
+- estimates package counts by `ceil(remaining_quantity / package_quantity_base)`
+
+This keeps the system operationally simple while still producing package-aware grocery output.
+
+## 9.7 Small-leftover policy
+
+Small leftovers are acceptable when they are cheaper or simpler than forcing a recipe swap.
+
+Classify leftovers into:
+
+- `none`
+- `acceptable_small`
+- `repair_recommended`
+
+Rules of thumb:
+
+- `acceptable_small` is shown inline on the plan details screen
+- `repair_recommended` can surface a swap suggestion or an extra-use note
+
+## 9.8 Swap mode
+
+When the completion output still leaves a visibly bad remainder, the system may propose a repair option:
+
+- identify the ingredient driving the unattractive leftover
+- suggest one compatible replacement from the existing candidate pool
+- keep the user’s selected recipes locked unless the user explicitly chooses the swap
+
+## 9.9 Leftover-use notes
+
+After deterministic math is complete, the system may ask Gemini to generate a short leftover-use tip from fixed facts.
+
+Gemini may:
+
+- rewrite the fact into useful language
+- suggest optional extra use of the ingredient within already selected recipes
+
+Gemini may not:
+
+- alter stored quantities
+- rewrite the grocery list
+- claim a leftover was eliminated when it was not
+
+## 10. Relative Scheduling And Active Plans
+
+## 10.1 Relative blocks, not dated events
+
+Store plan sequencing as relative blocks:
+
+- `Day 1 Dinner`
+- `Days 2-4 Lunch`
+- `Prep before first lunch block`
+
+These are labels over ordered blocks, not calendar commitments.
+
+## 10.2 Active-plan transitions
+
+Plan states:
+
+- `ready`
+- `active`
+- `archived`
+- `abandoned`
+
+Starting a plan:
+
+- sets plan state to `active`
+- creates task rows
+- initializes current block index
+
+Advancing a plan:
+
+- marks tasks done
+- moves current block index
+- optionally marks recipes as completed
+
+Finishing early:
+
+- archives the plan
+- marks remaining tasks as skipped
+- preserves progress history
+
+## 10.3 Task generation
+
+Create task rows from the finished plan:
+
+- grocery shopping
+- prep tasks
+- cook tasks
+- optional leftovers reminder
+
+The task system is lightweight by design. It is not a full meal calendar.
+
+## 11. External Recipe Source Handling
+
+## 11.1 Catalog strategy
+
+For MVP, use a curated recipe catalog.
+
+Do not open the platform to arbitrary user-submitted URLs yet.
+
+That keeps:
+
+- source quality higher
+- normalization easier
+- breakage management tractable
+
+## 11.2 Source import pipeline
+
+For each curated source URL:
+
+1. Fetch page
+2. Parse structured data such as JSON-LD if present
+3. Fallback to Gemini structured extraction if needed
+4. Normalize ingredients
+5. Generate embedding through DB automation
+6. Mark recipe active
+
+## 11.3 Broken-source reporting
+
+Users need a `Report Recipe Unavailable` action.
+
+When used:
+
+- insert a report row
+- increment source report count
+- create a recheck job
+- if confirmed broken, hide the recipe from future recommendations
+
+## 11.4 Health checks
+
+Run periodic checks against active sources:
+
+- HTTP status
+- content hash drift
+- canonical URL changes
+
+If a page hard fails or looks materially changed:
+
+- move source to `review_required`
+- suppress recommendations until revalidated
+
+## 12. AI Responsibilities And Prompting Strategy
+
+## 12.1 Verified model defaults as of April 26, 2026
+
+Official Google docs currently show:
+
+- general fast inference model: `gemini-3-flash-preview`
+- low-cost 3.1-series flash variant: `gemini-3.1-flash-lite-preview`
+- stable embedding model: `gemini-embedding-001`
+
+The docs do not currently show a general `gemini-3.1-flash` endpoint code on the public models pages I verified for this rewrite.
+
+Therefore:
+
+- default user-facing inference model: `gemini-3-flash-preview`
+- default background low-cost model when acceptable: `gemini-3.1-flash-lite-preview`
+- default embedding model: `gemini-embedding-001`
+
+Use runtime configuration, not hardcoded literals scattered across the codebase:
+
+```text
+GEMINI_PRIMARY_MODEL=gemini-3-flash-preview
+GEMINI_BACKGROUND_MODEL=gemini-3.1-flash-lite-preview
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_EMBEDDING_DIMENSIONS=768
+```
+
+If `models.list` later exposes a different stable `3.1` Flash endpoint for the project, switch the environment variable, not the architecture.
+
+## 12.2 What Gemini should handle
+
+Use Gemini for:
+
+- recipe-page normalization from messy source content
+- query and recipe embeddings
+- compatibility explanation copy
+- system-added recipe explanation copy
+- swap explanation copy
+- leftover-use notes
+
+Do not use Gemini for:
+
+- grocery quantity calculation
+- package balancing
+- recipe-count completion
+- slot allocation
+- leftover classification
+
+## 12.3 Prompting rules for Gemini 3 Flash
+
+Based on current Google guidance:
+
+- keep instructions precise and direct
+- place critical constraints in the system instruction
+- use clear structure such as XML or Markdown sections
+- keep long context first, task last
+- include few-shot examples for every structured production task
+- keep Gemini 3 temperature at the default unless you have benchmark evidence otherwise
+- use `thinkingLevel`, not `thinkingBudget`, for Gemini 3 models
+
+For ZeroShelf:
+
+- use `thinkingLevel: "minimal"` for short UI explanation tasks
+- use `thinkingLevel: "low"` for recipe extraction and richer normalization tasks
+- do not pay for `high` thinking in normal UX flows
+
+## 12.4 Shared system-prompt pattern
+
+Every production prompt should use the same shape:
+
+```text
+<role>
+You are a ZeroShelf structured-output assistant for [task].
+</role>
+
+<boundaries>
+- Use only the provided facts.
+- Never invent ingredients, quantities, prices, yields, source metadata, or safety claims.
+- Never change any number or unit from the input.
+- Return valid JSON matching the schema exactly.
+- If a field is unknown, use null or the schema's fallback value.
+- Never use the words "logistics", "ledger", or "larder".
+</boundaries>
+
+<style>
+- Consumer-facing
+- Calm
+- Specific
+- No hype
+</style>
+
+<task>
+[task-specific instructions]
+</task>
+```
+
+## 12.5 Prompt: recipe-page normalization
+
+Use this for ingestion when source structured data is incomplete.
+
+System prompt:
+
+```text
+<role>
+You normalize external recipe pages into structured ZeroShelf catalog data.
+</role>
+
+<boundaries>
+- Use only facts from the provided source page content.
+- Prefer explicit source facts over inference.
+- Never invent ingredients, timings, servings, or instructions.
+- If the source page is missing a field, return null.
+- Preserve raw ingredient wording where provided.
+- Return JSON only.
+</boundaries>
+
+<task>
+Extract the recipe title, source metadata, servings, prep and cook times, meal-role hints, equipment hints, and ingredient lines.
+</task>
+```
+
+Few-shot examples must include:
+
+- a clean JSON-LD page
+- a messy page with partial timing and ingredients
+- a missing-field page where null handling is demonstrated
+
+## 12.6 Prompt: compatibility explanation
+
+System prompt:
+
+```text
+<role>
+You turn deterministic ZeroShelf planner facts into concise recipe-fit explanations.
+</role>
+
+<boundaries>
+- Use only supplied facts.
+- Never change numbers, units, ingredient names, recipe names, or money values.
+- Do not explain the math.
+- Do not add culinary advice unless a dedicated leftover-tip field is requested.
+- Return JSON only.
+</boundaries>
+
+<task>
+Write 1 to 3 short explanation objects for why a recipe fits the current draft.
+</task>
+```
+
+Expected schema shape:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["grocery_reuse", "meal_prep", "low_new_item_count", "premium_inventory_use"]
+          },
+          "title": { "type": "string" },
+          "body": { "type": "string" }
+        },
+        "required": ["kind", "title", "body"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["reasons"],
+  "additionalProperties": false
+}
+```
+
+## 12.7 Prompt: leftover-use tip
+
+System prompt:
+
+```text
+<role>
+You write optional leftover-use notes for ZeroShelf.
+</role>
+
+<boundaries>
+- Use only the provided leftover facts and selected recipes.
+- Never claim a leftover is eliminated unless the facts say so.
+- Never change the stored remainder amount.
+- Keep advice optional and short.
+- Do not provide food safety claims or step-by-step cooking instructions.
+- Return JSON only.
+</boundaries>
+
+<task>
+Write one short note that helps the user use a little more of an ingredient within the already selected recipe set when that is realistic.
+</task>
+```
+
+## 12.8 Edge Function code pattern
+
+Use a shared helper for all Gemini JSON calls.
+
+```ts
+export async function callGeminiJson<T>({
+  apiKey,
+  model,
+  systemInstruction,
+  userPrompt,
+  responseJsonSchema,
+  thinkingLevel = "minimal",
+  maxOutputTokens = 512,
+}: {
+  apiKey: string
+  model: string
+  systemInstruction: string
+  userPrompt: string
+  responseJsonSchema: Record<string, unknown>
+  thinkingLevel?: "minimal" | "low" | "medium" | "high"
+  maxOutputTokens?: number
+}): Promise<T> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [{ text: systemInstruction }],
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: userPrompt }],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema,
+          thinkingConfig: {
+            thinkingLevel,
+          },
+          maxOutputTokens,
+        },
+      }),
+    },
+  )
+
+  if (!res.ok) {
+    throw new Error(`Gemini request failed: ${res.status} ${await res.text()}`)
+  }
+
+  const payload = await res.json()
+  const text =
+    payload?.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? "")
+      .join("") ?? ""
+
+  return JSON.parse(text) as T
+}
+```
+
+Guidance:
+
+- do not set temperature unless benchmarking justifies it
+- keep response schemas tight
+- keep max output tokens small for UI-copy tasks
+- keep prompts split by task instead of building one giant multipurpose prompt
+
+## 13. Updated Codebase Scaffolding
+
+```text
+ZeroShelf/
+  app/
+    mobile/
+      app/
+      components/
+      features/
+        auth/
+        onboarding/
+        planner/
+        recipes/
+        grocery/
+        active-plan/
+        account/
+      lib/
+        api/
+        state/
+        types/
+
+  supabase/
+    migrations/
+    functions/
+      _shared/
+        gemini.ts
+        auth.ts
+        schemas.ts
+      recipe-embedding/
+        index.ts
+      query-embedding/
+        index.ts
+      recipe-explanation/
+        index.ts
+      recipe-source-normalize/
+        index.ts
+      report-recipe-source/
+        index.ts
+      request-plan-completion/
+        index.ts
+
+  packages/
+    shared/
+      src/
+        schemas/
+          ai.ts
+          recipe.ts
+          plan.ts
+          grocery.ts
+        scoring/
+          compatibility.ts
+        prompts/
+          recipe_source_normalizer.system.txt
+          compatibility_explainer.system.txt
+          leftover_tip.system.txt
+```
+
+## 14. Updated SQL Schema
+
+```sql
+create extension if not exists pgcrypto;
+create extension if not exists vector;
+create extension if not exists pg_net;
+
+create schema if not exists catalog;
+create schema if not exists planner;
+create schema if not exists billing;
+create schema if not exists ops;
+
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'source_status') then
+    create type source_status as enum ('active', 'review_required', 'broken', 'removed');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'meal_role') then
+    create type meal_role as enum ('lunch', 'dinner', 'either');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'appetite_profile') then
+    create type appetite_profile as enum ('low', 'normal', 'high');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'draft_status') then
+    create type draft_status as enum ('active', 'ready_for_completion', 'completed', 'archived');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'completion_status') then
+    create type completion_status as enum ('queued', 'running', 'completed', 'failed', 'blocked_by_paywall', 'needs_repair');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'plan_status') then
+    create type plan_status as enum ('ready', 'active', 'archived', 'abandoned');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'recipe_pick_source') then
+    create type recipe_pick_source as enum ('user', 'system', 'swap');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'task_status') then
+    create type task_status as enum ('pending', 'done', 'skipped');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'grocery_item_state') then
+    create type grocery_item_state as enum ('to_buy', 'owned', 'verified_owned');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'billing_plan') then
+    create type billing_plan as enum ('free', 'premium');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'source_report_status') then
+    create type source_report_status as enum ('open', 'confirmed', 'dismissed');
+  end if;
+end
+$$;
+
+create or replace function ops.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create table if not exists catalog.recipe_sources (
+  id uuid primary key default gen_random_uuid(),
+  source_name text not null,
+  source_domain text not null,
+  source_url text not null unique,
+  canonical_url text,
+  status source_status not null default 'active',
+  last_http_status integer,
+  last_checked_at timestamptz,
+  last_content_hash text,
+  broken_report_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists catalog.normalized_ingredients (
+  id uuid primary key default gen_random_uuid(),
+  canonical_name text not null unique,
+  display_name text not null,
+  ingredient_family text,
+  package_unit_kind text,
+  default_density numeric(12,4),
+  default_piece_grams numeric(12,4),
+  shelf_life_days_open numeric(8,2),
+  shelf_life_days_unopened numeric(8,2),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists catalog.retail_skus (
+  id uuid primary key default gen_random_uuid(),
+  normalized_ingredient_id uuid not null references catalog.normalized_ingredients(id) on delete cascade,
+  retailer_name text,
+  sku_name text not null,
+  external_sku_id text,
+  package_quantity_base numeric(12,4) not null,
+  package_base_unit text not null,
+  aisle_label text,
+  temp_zone text,
+  last_known_price_cents integer,
+  price_updated_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists catalog.recipes (
+  id uuid primary key default gen_random_uuid(),
+  source_id uuid not null references catalog.recipe_sources(id) on delete restrict,
+  title text not null,
+  summary text,
+  image_url text,
+  source_url text not null,
+  source_name text not null,
+  servings_default numeric(8,2),
+  prep_time_minutes integer,
+  cook_time_minutes integer,
+  total_time_minutes integer,
+  meal_role meal_role not null default 'either',
+  batch_friendly boolean not null default false,
+  meal_prep_score numeric(8,4) not null default 0,
+  lunch_fit_score numeric(8,4) not null default 0,
+  dinner_fit_score numeric(8,4) not null default 0,
+  max_repeat_uses integer not null default 3,
+  cuisine_tags text[] not null default '{}',
+  dietary_tags text[] not null default '{}',
+  equipment_tags text[] not null default '{}',
+  is_selectable boolean not null default true,
+  embedding vector(768),
+  embedding_updated_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists catalog.recipe_ingredients (
+  id uuid primary key default gen_random_uuid(),
+  recipe_id uuid not null references catalog.recipes(id) on delete cascade,
+  position integer not null,
+  raw_text text not null,
+  normalized_ingredient_id uuid references catalog.normalized_ingredients(id) on delete set null,
+  quantity_value numeric(12,4),
+  quantity_unit text,
+  normalized_quantity_base numeric(12,4),
+  normalized_base_unit text,
+  optional boolean not null default false,
+  pantry_staple_candidate boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (recipe_id, position)
+);
+
+create table if not exists planner.presets (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null,
+  name text not null,
+  horizon_days integer not null check (horizon_days in (7, 14, 21)),
+  target_recipe_count integer not null check (target_recipe_count > 0),
+  eater_count integer not null check (eater_count > 0),
+  appetite_profile appetite_profile not null default 'normal',
+  cuisines text[] not null default '{}',
+  dietary_tags text[] not null default '{}',
+  excluded_tags text[] not null default '{}',
+  max_prep_minutes integer,
+  effort_level smallint check (effort_level between 1 and 5),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists planner.preset_baseline_items (
+  preset_id uuid not null references planner.presets(id) on delete cascade,
+  item_name text not null,
+  primary key (preset_id, item_name)
+);
+
+create table if not exists planner.preset_equipment (
+  preset_id uuid not null references planner.presets(id) on delete cascade,
+  equipment_name text not null,
+  primary key (preset_id, equipment_name)
+);
+
+create table if not exists planner.inventory_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null,
+  preset_id uuid references planner.presets(id) on delete set null,
+  raw_input_text text not null,
+  parser_model text,
+  parse_status text not null default 'queued',
+  parsed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.inventory_items (
+  id uuid primary key default gen_random_uuid(),
+  snapshot_id uuid not null references planner.inventory_snapshots(id) on delete cascade,
+  normalized_ingredient_id uuid references catalog.normalized_ingredients(id) on delete set null,
+  display_name text not null,
+  quantity_value numeric(12,4),
+  quantity_unit text,
+  normalized_quantity_base numeric(12,4),
+  normalized_base_unit text,
+  confidence_score numeric(5,4),
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.plan_drafts (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null,
+  preset_id uuid not null references planner.presets(id) on delete restrict,
+  status draft_status not null default 'active',
+  target_recipe_count integer not null,
+  selected_recipe_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists planner.plan_draft_recipes (
+  draft_id uuid not null references planner.plan_drafts(id) on delete cascade,
+  recipe_id uuid not null references catalog.recipes(id) on delete cascade,
+  pick_source recipe_pick_source not null default 'user',
+  selection_order integer not null,
+  is_locked boolean not null default true,
+  created_at timestamptz not null default now(),
+  primary key (draft_id, recipe_id)
+);
+
+create table if not exists planner.draft_recommendations (
+  id uuid primary key default gen_random_uuid(),
+  draft_id uuid not null references planner.plan_drafts(id) on delete cascade,
+  recipe_id uuid not null references catalog.recipes(id) on delete cascade,
+  rank integer not null,
+  vector_distance numeric(12,8),
+  compatibility_score numeric(12,8),
+  shared_ingredient_score numeric(12,8),
+  new_items_count integer,
+  explanation_json jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.completion_requests (
+  id uuid primary key default gen_random_uuid(),
+  draft_id uuid not null references planner.plan_drafts(id) on delete restrict,
+  inventory_snapshot_id uuid references planner.inventory_snapshots(id) on delete set null,
+  status completion_status not null default 'queued',
+  planner_version text not null,
+  request_hash text not null,
+  failure_reason text,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  finished_at timestamptz
+);
+
+create table if not exists planner.finished_plans (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null,
+  preset_id uuid not null references planner.presets(id) on delete restrict,
+  source_draft_id uuid not null references planner.plan_drafts(id) on delete restrict,
+  completion_request_id uuid not null references planner.completion_requests(id) on delete restrict,
+  status plan_status not null default 'ready',
+  title text not null,
+  horizon_days integer not null,
+  target_recipe_count integer not null,
+  selected_recipe_count integer not null,
+  added_recipe_count integer not null default 0,
+  estimated_meals_covered integer,
+  estimated_total_cost_cents integer,
+  reuse_score numeric(8,4),
+  leftover_disclosure jsonb not null default '{}'::jsonb,
+  started_at timestamptz,
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists planner.plan_recipes (
+  plan_id uuid not null references planner.finished_plans(id) on delete cascade,
+  recipe_id uuid not null references catalog.recipes(id) on delete restrict,
+  pick_source recipe_pick_source not null,
+  sort_order integer not null,
+  batch_multiplier numeric(8,2) not null default 1,
+  estimated_servings numeric(8,2),
+  estimated_meal_uses integer,
+  explanation_json jsonb not null default '{}'::jsonb,
+  leftover_tip_json jsonb not null default '{}'::jsonb,
+  primary key (plan_id, recipe_id)
+);
+
+create table if not exists planner.plan_blocks (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null references planner.finished_plans(id) on delete cascade,
+  sort_order integer not null,
+  label text not null,
+  block_kind text not null,
+  meal_role meal_role,
+  recipe_id uuid references catalog.recipes(id) on delete set null,
+  start_day_index integer,
+  end_day_index integer,
+  explanation text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.plan_tasks (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null references planner.finished_plans(id) on delete cascade,
+  related_block_id uuid references planner.plan_blocks(id) on delete set null,
+  sort_order integer not null,
+  title text not null,
+  details text,
+  est_minutes integer,
+  status task_status not null default 'pending',
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.grocery_lists (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null unique references planner.finished_plans(id) on delete cascade,
+  estimated_total_cost_cents integer,
+  market_accuracy_score numeric(8,4),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists planner.grocery_list_items (
+  id uuid primary key default gen_random_uuid(),
+  grocery_list_id uuid not null references planner.grocery_lists(id) on delete cascade,
+  normalized_ingredient_id uuid references catalog.normalized_ingredients(id) on delete set null,
+  sku_id uuid references catalog.retail_skus(id) on delete set null,
+  display_name text not null,
+  quantity_display text not null,
+  aisle_label text,
+  temp_zone text,
+  item_state grocery_item_state not null default 'to_buy',
+  purchase_required boolean not null default true,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists billing.user_entitlements (
+  owner_id uuid primary key,
+  plan billing_plan not null default 'free',
+  free_completed_plan_count integer not null default 0,
+  free_completed_plan_limit integer not null default 1,
+  premium_current_period_end timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists ops.recipe_embedding_jobs (
+  id uuid primary key default gen_random_uuid(),
+  recipe_id uuid not null references catalog.recipes(id) on delete cascade,
+  status text not null default 'queued',
+  attempt_count integer not null default 0,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (recipe_id)
+);
+
+create table if not exists ops.recipe_source_reports (
+  id uuid primary key default gen_random_uuid(),
+  recipe_id uuid not null references catalog.recipes(id) on delete cascade,
+  owner_id uuid,
+  status source_report_status not null default 'open',
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists ops.recipe_source_checks (
+  id uuid primary key default gen_random_uuid(),
+  source_id uuid not null references catalog.recipe_sources(id) on delete cascade,
+  http_status integer,
+  content_hash text,
+  check_status text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_recipes_source on catalog.recipes(source_id);
+create index if not exists idx_recipe_ingredients_recipe on catalog.recipe_ingredients(recipe_id);
+create index if not exists idx_drafts_owner on planner.plan_drafts(owner_id, updated_at desc);
+create index if not exists idx_finished_plans_owner on planner.finished_plans(owner_id, created_at desc);
+create index if not exists idx_embedding_jobs_status on ops.recipe_embedding_jobs(status, updated_at);
+create index if not exists idx_source_reports_recipe on ops.recipe_source_reports(recipe_id, created_at desc);
+
+-- Prefer HNSW when available. Fall back to IVFFlat if needed in your environment.
+create index if not exists idx_recipes_embedding_hnsw
+  on catalog.recipes
+  using hnsw (embedding vector_cosine_ops);
+
+create or replace function catalog.format_recipe_embedding_text(p_recipe_id uuid)
+returns text
+language sql
+stable
+as $$
+  with recipe_row as (
+    select r.id, r.title, r.meal_role, r.cuisine_tags
+    from catalog.recipes r
+    where r.id = p_recipe_id
+  ),
+  ingredient_row as (
+    select
+      ri.recipe_id,
+      string_agg(
+        coalesce(ni.canonical_name, ri.raw_text),
+        ', ' order by ri.position
+      ) as ingredient_text
+    from catalog.recipe_ingredients ri
+    left join catalog.normalized_ingredients ni
+      on ni.id = ri.normalized_ingredient_id
+    where ri.recipe_id = p_recipe_id
+    group by ri.recipe_id
+  )
+  select
+    concat_ws(
+      E'\n',
+      'title: ' || rr.title,
+      'meal_role: ' || rr.meal_role::text,
+      'cuisines: ' || array_to_string(rr.cuisine_tags, ', '),
+      'ingredients: ' || coalesce(ir.ingredient_text, '')
+    )
+  from recipe_row rr
+  left join ingredient_row ir on ir.recipe_id = rr.id;
+$$;
+
+create or replace function ops.enqueue_recipe_embedding_job(p_recipe_id uuid)
+returns void
+language plpgsql
+as $$
+declare
+  request_id bigint;
+begin
+  insert into ops.recipe_embedding_jobs (recipe_id, status)
+  values (p_recipe_id, 'queued')
+  on conflict (recipe_id) do update
+    set status = 'queued',
+        last_error = null,
+        updated_at = now();
+
+  begin
+    select net.http_post(
+      url := current_setting('app.settings.recipe_embedding_edge_url', true),
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || current_setting('app.settings.service_token', true)
+      ),
+      body := jsonb_build_object('recipe_id', p_recipe_id)
+    )
+    into request_id;
+  exception
+    when others then
+      -- Queue is still durable. Background retry can pick this up.
+      null;
+  end;
+end;
+$$;
+
+create or replace function ops.trg_recipe_embedding_from_recipe()
+returns trigger
+language plpgsql
+as $$
+begin
+  perform ops.enqueue_recipe_embedding_job(new.id);
+  return new;
+end;
+$$;
+
+create or replace function ops.trg_recipe_embedding_from_ingredient()
+returns trigger
+language plpgsql
+as $$
+declare
+  target_recipe_id uuid;
+begin
+  target_recipe_id := coalesce(new.recipe_id, old.recipe_id);
+  perform ops.enqueue_recipe_embedding_job(target_recipe_id);
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_recipe_embedding_from_recipe on catalog.recipes;
+create trigger trg_recipe_embedding_from_recipe
+after insert or update of title, summary, meal_role, cuisine_tags
+on catalog.recipes
+for each row
+execute function ops.trg_recipe_embedding_from_recipe();
+
+drop trigger if exists trg_recipe_embedding_from_ingredient on catalog.recipe_ingredients;
+create trigger trg_recipe_embedding_from_ingredient
+after insert or update or delete
+on catalog.recipe_ingredients
+for each row
+execute function ops.trg_recipe_embedding_from_ingredient();
+
+create or replace function public.match_recipes(
+  query_embedding vector(768),
+  match_count integer default 20
+)
+returns table (
+  recipe_id uuid,
+  title text,
+  source_url text,
+  meal_role meal_role,
+  vector_distance double precision
+)
+language sql
+stable
+as $$
+  with ranked as (
+    select
+      r.id as recipe_id,
+      r.title,
+      r.source_url,
+      r.meal_role,
+      (r.embedding <=> query_embedding) as vector_distance
+    from catalog.recipes r
+    join catalog.recipe_sources s on s.id = r.source_id
+    where r.embedding is not null
+      and r.is_selectable = true
+      and s.status = 'active'
+    order by r.embedding <=> query_embedding
+    limit greatest(match_count * 5, 50)
+  )
+  select *
+  from ranked
+  order by vector_distance asc
+  limit match_count;
+$$;
+
+create trigger trg_recipe_sources_updated_at
+before update on catalog.recipe_sources
+for each row execute function ops.set_updated_at();
+
+create trigger trg_normalized_ingredients_updated_at
+before update on catalog.normalized_ingredients
+for each row execute function ops.set_updated_at();
+
+create trigger trg_retail_skus_updated_at
+before update on catalog.retail_skus
+for each row execute function ops.set_updated_at();
+
+create trigger trg_recipes_updated_at
+before update on catalog.recipes
+for each row execute function ops.set_updated_at();
+
+create trigger trg_recipe_ingredients_updated_at
+before update on catalog.recipe_ingredients
+for each row execute function ops.set_updated_at();
+
+create trigger trg_presets_updated_at
+before update on planner.presets
+for each row execute function ops.set_updated_at();
+
+create trigger trg_plan_drafts_updated_at
+before update on planner.plan_drafts
+for each row execute function ops.set_updated_at();
+
+create trigger trg_finished_plans_updated_at
+before update on planner.finished_plans
+for each row execute function ops.set_updated_at();
+
+create trigger trg_billing_user_entitlements_updated_at
+before update on billing.user_entitlements
+for each row execute function ops.set_updated_at();
+
+create trigger trg_recipe_embedding_jobs_updated_at
+before update on ops.recipe_embedding_jobs
+for each row execute function ops.set_updated_at();
+```
+
+## 15. Edge Functions
+
+### `recipe-embedding`
+
+Responsibilities:
+
+- load the recipe row
+- call `catalog.format_recipe_embedding_text`
+- request `gemini-embedding-001` with `outputDimensionality = 768`
+- update `catalog.recipes.embedding`
+- set `embedding_updated_at`
+- mark job status
+
+### `query-embedding`
+
+Responsibilities:
+
+- build a query string from the draft or raw search text
+- request a query embedding
+- return the vector or invoke recommendation refresh
+
+### `recipe-explanation`
+
+Responsibilities:
+
+- accept deterministic facts
+- call Gemini with structured output
+- return explanation JSON for:
+  - compatibility reasons
+  - system-added recipe reasons
+  - swap reasons
+  - leftover-use notes
+
+### `recipe-source-normalize`
+
+Responsibilities:
+
+- accept source page content and metadata
+- call Gemini structured extraction when raw parsing is incomplete
+- return a typed normalized recipe payload
+
+### `report-recipe-source`
+
+Responsibilities:
+
+- insert `ops.recipe_source_reports`
+- increment broken-report counters
+- create a health-check task
+
+### `request-plan-completion`
+
+Responsibilities:
+
+- verify entitlement
+- block if free-plan limit is exhausted
+- create `planner.completion_requests`
+- synchronously call Gemini structured output with the constrained completion payload
+- validate and clamp added recipe ids
+- build the final grocery list from normalized ingredients and SKU metadata
+- persist finished plan rows, blocks, tasks, swaps, and leftovers
+- return `requestId` and `planId`
+
+## 16. Completion Function Design
+
+There is no separate worker service in the MVP architecture.
+
+`request-plan-completion` is the completion runtime.
+
+## 16.1 Completion stages
+
+1. Load preset, draft, pantry snapshot, and candidate recipes.
+2. Validate paywall state and draft integrity.
+3. Build the constrained completion JSON payload.
+4. Call Gemini with structured output.
+5. Enforce locked-pick and recipe-count rules in TypeScript.
+6. Aggregate grocery quantities from normalized ingredients.
+7. Estimate package counts and total cost from retail SKU metadata.
+8. Persist the finished plan, tasks, blocks, grocery list, and swap suggestions.
+9. Mark `planner.completion_requests` completed or failed for idempotency and auditability.
+
+## 16.2 Example completion sketch
+
+```ts
+const model = await callGeminiJson<CompletionOutput>({
+  systemInstruction: completionPrompt,
+  userPrompt: JSON.stringify(completionInput, null, 2),
+  responseJsonSchema: completionSchema,
+  model: "gemini-3-flash-preview",
+  thinkingLevel: "low",
+  maxOutputTokens: 3072
+})
+
+const addedRecipeIds = model.added_recipe_ids
+  .filter((recipeId) => candidateIds.has(recipeId))
+  .slice(0, slotsRemaining)
+
+const finalRecipes = [
+  ...selectedRecipes,
+  ...addedRecipeIds.map((recipeId) => candidateById.get(recipeId)!)
+]
+
+const groceryRows = buildGroceryRows(finalRecipes, pantryItems, skuRows)
+
+const planId = await persistCompletion({
+  requestId,
+  draft,
+  finalRecipes,
+  groceryRows,
+  model
+})
+```
+
+The important boundary is:
+
+- Gemini may choose from the allowed recipe set and draft UI copy
+- Gemini may not invent recipe ids, grocery rows, prices, ownership, or persisted state
+
+## 17. RLS Guidance
+
+Enable RLS on every exposed table.
+
+Practical model:
+
+- owners can access their own presets, drafts, plans, pantry snapshots, and entitlements
+- catalog tables can be read broadly if the app model allows it
+- ops tables should not be exposed to normal clients
+- `security definer` functions should live outside exposed schemas if used
+
+Keep operational tables private wherever possible.
+
+## 18. Testing Strategy
+
+## 18.1 Catalog and ingestion tests
+
+- source page with clean JSON-LD
+- source page with missing fields
+- broken URL
+- user broken-report flow
+
+## 18.2 Embedding automation tests
+
+- insert recipe -> queued job created
+- ingredient update -> job requeued
+- embedding success -> vector written
+- edge-function failure -> job remains retryable
+
+## 18.3 Recommendation tests
+
+- draft with strong ingredient overlap returns obvious compatible recipes
+- draft excludes broken-source recipes
+- pantry-aware premium mode promotes pantry-using recipes
+
+## 18.4 Completion tests
+
+- target recipe count reached exactly
+- user picks are never silently removed
+- small leftover is disclosed, not hidden
+- swap mode triggers when leftover exceeds threshold
+- premium pantry snapshot reduces grocery quantities
+
+## 18.5 Active-plan tests
+
+- start plan
+- mark tasks complete
+- finish early
+- archive and retain history
+
+## 19. Delivery Phases
+
+### Phase 0: reset the guide and language
+
+- remove `Kitchen Logistics` from user-facing product copy
+- align data model to the stitched UX
+- lock the external-recipe policy
+
+### Phase 1: catalog foundation
+
+- recipe source tables
+- normalized recipe and ingredient tables
+- source-reporting flow
+- curated import path
+
+### Phase 2: vector and recommendation foundation
+
+- `pgvector`
+- embedding columns
+- trigger-based embedding jobs
+- `query-embedding`
+- `match_recipes`
+- draft recommendations
+
+### Phase 3: synchronous completion flow
+
+- `request-plan-completion` Edge Function
+- completion request idempotency flow
+- package-aware grocery builder
+- swap builder
+- leftover-disclosure logic
+
+### Phase 4: finished-plan and active-plan MVP
+
+- plan details
+- grocery manifest
+- relative schedule blocks
+- active-plan tasks
+- finish-early archive flow
+
+### Phase 5: premium gating
+
+- free-plan entitlement tracking
+- premium pantry snapshots
+- paywall after first completed plan
+
+### Phase 6: later expansions
+
+- affiliate push-to-cart
+- richer price integrations
+- broader pantry intelligence
+
+The removed future concepts do not belong in MVP planning documents again unless you explicitly restore them.
+
+## 20. What The Coding Agent Should Build First
+
+1. Replace the current guide and schema assumptions with the model in this document.
+2. Implement the core catalog, source, preset, draft, and billing tables.
+3. Implement `pgvector`, the embedding job queue, and the embedding triggers.
+4. Implement the `recipe-embedding` and `query-embedding` Edge Functions.
+5. Build a curated recipe import path that stores source URLs and normalized ingredients.
+6. Build draft recommendation retrieval with vector oversampling plus deterministic reranking.
+7. Implement the synchronous completion Edge Function with exact recipe-count enforcement.
+8. Persist finished plans, plan recipes, blocks, tasks, and grocery items.
+9. Add the broken-source reporting flow.
+10. Add active-plan progress and finish-early archiving.
+
+## 21. Final Recommendation
+
+The clean MVP is:
+
+- curated external recipe catalog
+- reusable preset onboarding
+- draft-based recipe selection
+- pgvector retrieval with Gemini embeddings
+- Gemini-assisted completion inside Supabase Edge Functions
+- one free completed plan
+- premium pantry-aware planning after that
+- relative active-plan tracking
+
+Do not re-expand MVP into a general pantry-management platform.
+
+Do not reintroduce explicit lunch and dinner coverage controls until the product actually needs them.
+
+Keep ZeroShelf focused on one thing:
+
+`help the user pick recipes they like and make the rest fit together with minimal waste.`

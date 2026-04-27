@@ -1,0 +1,1167 @@
+import type {
+  ArchivedPlanSummary,
+  CompatibilityReason,
+  FinishedPlan,
+  LeftoverDisclosure,
+  PlanBlock,
+  PlanTask,
+  PresetSummary,
+  Recipe,
+  RecipeIngredient,
+  SwapSuggestion
+} from "@zeroshelf/shared";
+
+import { defaultPreset } from "@/lib/defaults";
+import { supabase } from "@/lib/supabase";
+
+type EntitlementPlan = "free" | "premium";
+
+export interface EntitlementState {
+  ownerId: string;
+  plan: EntitlementPlan;
+  freeCompletedPlanCount: number;
+  freeCompletedPlanLimit: number;
+  premiumCurrentPeriodEnd: string | null;
+}
+
+export interface PlannerPresetState extends PresetSummary {
+  id: string | null;
+}
+
+export interface DraftState {
+  id: string;
+  status: string;
+  targetRecipeCount: number;
+  selectedRecipeCount: number;
+  selectedRecipeIds: string[];
+}
+
+export interface InventorySnapshotState {
+  id: string;
+  rawInputText: string;
+  parseStatus: string;
+  ingredientIds: string[];
+  displayNames: string[];
+}
+
+export interface CurrentPlanBundle {
+  status: "ready" | "active" | "archived" | "abandoned";
+  finishedPlan: FinishedPlan;
+  selectedRecipes: Recipe[];
+  systemRecipes: Recipe[];
+  completedTaskIds: string[];
+}
+
+type RecipeRow = {
+  id: string;
+  title: string;
+  summary: string | null;
+  image_url: string | null;
+  source_url: string;
+  source_name: string;
+  servings_default: number | null;
+  prep_time_minutes: number | null;
+  cook_time_minutes: number | null;
+  total_time_minutes: number | null;
+  meal_role: "lunch" | "dinner" | "either";
+  cuisine_tags: string[] | null;
+  dietary_tags: string[] | null;
+  max_repeat_uses: number | null;
+  meal_prep_score: number | null;
+  recipe_ingredients: Array<{
+    normalized_ingredient_id: string | null;
+    raw_text: string;
+    quantity_value: number | null;
+    quantity_unit: string | null;
+    normalized_quantity_base: number | null;
+    normalized_base_unit: string | null;
+    normalized_ingredients: { display_name: string | null } | null;
+  }>;
+};
+
+type RecommendationContext = {
+  baselineItems: string[];
+  eaterCount: number;
+  inventoryIngredientIds: Set<string>;
+  selectedIngredientIds: Set<string>;
+};
+
+type DraftRecipeRow = {
+  recipe_id: string;
+  selection_order: number;
+};
+
+type PlanSummaryRow = {
+  id: string;
+  title: string;
+  status: "ready" | "active" | "archived" | "abandoned";
+  estimated_meals_covered: number | null;
+  estimated_total_cost_cents: number | null;
+  reuse_score: number | null;
+  target_recipe_count: number;
+  selected_recipe_count: number;
+  added_recipe_count: number;
+  leftover_disclosure: Array<{
+    ingredient_name?: string;
+    quantity_base?: number;
+    unit?: string;
+    status?: "acceptable_small" | "repair_recommended";
+    note?: string;
+  }> | Record<string, never>;
+  started_at: string | null;
+  archived_at: string | null;
+};
+
+type PlanRecipeRow = {
+  recipe_id: string;
+  pick_source: "user" | "system" | "swap";
+  sort_order: number;
+  estimated_meal_uses: number | null;
+};
+
+type GroceryListRow = {
+  id: string;
+  estimated_total_cost_cents: number | null;
+  market_accuracy_score: number | null;
+};
+
+type GroceryItemRow = {
+  id: string;
+  display_name: string;
+  quantity_display: string;
+  aisle_label: string | null;
+  temp_zone: "cold" | "ambient" | null;
+  item_state: "to_buy" | "owned" | "verified_owned";
+  notes: string | null;
+};
+
+type PlanTaskRow = {
+  id: string;
+  title: string;
+  details: string | null;
+  est_minutes: number | null;
+  status: "pending" | "completed";
+  completed_at: string | null;
+};
+
+type PlanBlockRow = {
+  id: string;
+  label: string;
+  meal_role: "lunch" | "dinner" | "either" | null;
+  explanation: string | null;
+  recipe_id: string | null;
+};
+
+type PlanSwapRow = {
+  ingredient_name: string;
+  outgoing_recipe_id: string | null;
+  incoming_recipe_id: string | null;
+  note: string;
+};
+
+function asArray<T>(value: T[] | null | undefined) {
+  return Array.isArray(value) ? value : [];
+}
+
+function getMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
+function throwIfError(error: { message: string } | null, fallback: string) {
+  if (error) {
+    throw new Error(error.message || fallback);
+  }
+}
+
+function formatQuantity(value: number | null, unit: string | null, rawText: string) {
+  if (value == null || !unit) {
+    return rawText;
+  }
+
+  const normalizedValue = Number.isInteger(value) ? `${value}` : value.toFixed(value < 10 ? 1 : 0);
+  return `${normalizedValue} ${unit}`.trim();
+}
+
+function inferEffortLabel(level: number | null) {
+  if (level == null) {
+    return defaultPreset.effortLabel;
+  }
+
+  if (level <= 2) {
+    return "Low";
+  }
+
+  if (level >= 4) {
+    return "High";
+  }
+
+  return "Medium";
+}
+
+function inferEffortLevel(label: string) {
+  const lower = label.toLowerCase();
+  if (lower.includes("low")) {
+    return 2;
+  }
+
+  if (lower.includes("high")) {
+    return 4;
+  }
+
+  return 3;
+}
+
+function mapPresetRow(row: any): PlannerPresetState {
+  return {
+    id: row.id,
+    name: row.name,
+    horizonDays: row.horizon_days,
+    targetRecipeCount: row.target_recipe_count,
+    eaterCount: row.eater_count,
+    appetiteProfile: row.appetite_profile,
+    cuisines: asArray<string>(row.cuisines),
+    dietaryTags: asArray<string>(row.dietary_tags),
+    maxPrepMinutes: row.max_prep_minutes ?? defaultPreset.maxPrepMinutes,
+    effortLabel: inferEffortLabel(row.effort_level),
+    baselineItems: asArray<any>(row.preset_baseline_items).map((item) => item.item_name),
+    equipment: asArray<any>(row.preset_equipment).map((item) => item.equipment_name)
+  };
+}
+
+function buildReasons(params: {
+  overlapCount: number;
+  inventoryOverlapCount: number;
+  newItemsCount: number;
+  estimatedMealUses: number;
+}): CompatibilityReason[] {
+  const reasons: CompatibilityReason[] = [];
+
+  if (params.inventoryOverlapCount > 0) {
+    reasons.push({
+      kind: "premium_inventory_use",
+      title: "Uses Current Ingredients",
+      body: "Pulls from ingredients you already logged so the premium pantry pass actually affects the plan."
+    });
+  } else if (params.overlapCount > 0) {
+    reasons.push({
+      kind: "grocery_reuse",
+      title: "Grocery Reuse",
+      body: "Shares ingredients with recipes already in the draft, so fewer items get stranded after shopping."
+    });
+  }
+
+  if (params.estimatedMealUses > 1) {
+    reasons.push({
+      kind: "meal_prep",
+      title: "Meal Prep Fit",
+      body: `One cook can cover about ${params.estimatedMealUses} meals, which helps you cook less often.`
+    });
+  }
+
+  if (params.newItemsCount <= 3) {
+    reasons.push({
+      kind: "low_new_item_count",
+      title: "Low New Item Count",
+      body: "Adds only a small number of new ingredients, which keeps the plan easier to finish cleanly."
+    });
+  }
+
+  if (reasons.length === 0) {
+    reasons.push({
+      kind: "low_new_item_count",
+      title: "Practical Fit",
+      body: "Stays within the current planning constraints without opening too many additional packages."
+    });
+  }
+
+  return reasons.slice(0, 3);
+}
+
+function estimateMealUses(row: RecipeRow, eaterCount: number) {
+  const servings = row.servings_default ?? 1;
+  const maxRepeats = row.max_repeat_uses ?? 1;
+  return Math.max(1, Math.min(maxRepeats, Math.round(servings / Math.max(eaterCount, 1))));
+}
+
+function mapRecipeRow(
+  row: RecipeRow,
+  context: RecommendationContext,
+  overrides?: {
+    fitSummary?: string;
+    reasons?: CompatibilityReason[];
+    newItemsCount?: number;
+  }
+): Recipe {
+  const ingredientIds = new Set<string>();
+  let inventoryOverlapCount = 0;
+  let overlapCount = 0;
+  const ingredients: RecipeIngredient[] = row.recipe_ingredients.map((ingredient) => {
+    const ingredientName = ingredient.normalized_ingredients?.display_name ?? ingredient.raw_text;
+    const normalizedId = ingredient.normalized_ingredient_id ?? null;
+    const lowerName = ingredientName.toLowerCase();
+    const isBaseline = context.baselineItems.some((item) => item.toLowerCase() === lowerName);
+    const inInventory = normalizedId ? context.inventoryIngredientIds.has(normalizedId) : false;
+    const inDraft = normalizedId ? context.selectedIngredientIds.has(normalizedId) : false;
+
+    if (normalizedId) {
+      ingredientIds.add(normalizedId);
+    }
+
+    if (inInventory) {
+      inventoryOverlapCount += 1;
+    }
+
+    if (inDraft) {
+      overlapCount += 1;
+    }
+
+    const pantryStatus = isBaseline ? "baseline" : inDraft || inInventory ? "in_draft" : "required";
+
+    return {
+      name: ingredientName,
+      quantity: formatQuantity(
+        ingredient.normalized_quantity_base ?? ingredient.quantity_value,
+        ingredient.normalized_base_unit ?? ingredient.quantity_unit,
+        ingredient.raw_text
+      ),
+      pantryStatus
+    };
+  });
+
+  const estimatedMealUses = estimateMealUses(row, context.eaterCount);
+  const newItemsCount =
+    overrides?.newItemsCount ??
+    ingredients.filter((ingredient) => ingredient.pantryStatus === "required").length;
+  const reasons =
+    overrides?.reasons ??
+    buildReasons({
+      overlapCount,
+      inventoryOverlapCount,
+      newItemsCount,
+      estimatedMealUses
+    });
+
+  return {
+    id: row.id,
+    title: row.title,
+    sourceName: row.source_name,
+    sourceUrl: row.source_url,
+    imageUrl:
+      row.image_url ??
+      "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=1200&q=80",
+    prepTimeMinutes: row.total_time_minutes ?? (row.prep_time_minutes ?? 0) + (row.cook_time_minutes ?? 0),
+    servings: row.servings_default ?? context.eaterCount,
+    mealRole: row.meal_role,
+    cuisines: asArray<string>(row.cuisine_tags),
+    newItemsCount,
+    estimatedMealUses,
+    fitSummary:
+      overrides?.fitSummary ??
+      row.summary ??
+      (reasons[0]?.body ?? "Fits the current draft without creating an avoidable amount of leftover ingredients."),
+    reasons,
+    ingredients
+  };
+}
+
+async function fetchRecipeRowsByIds(recipeIds: string[]) {
+  if (recipeIds.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .schema("catalog")
+    .from("recipes")
+    .select(
+      `
+      id,
+      title,
+      summary,
+      image_url,
+      source_url,
+      source_name,
+      servings_default,
+      prep_time_minutes,
+      cook_time_minutes,
+      total_time_minutes,
+      meal_role,
+      cuisine_tags,
+      dietary_tags,
+      max_repeat_uses,
+      meal_prep_score,
+      recipe_ingredients(
+        normalized_ingredient_id,
+        raw_text,
+        quantity_value,
+        quantity_unit,
+        normalized_quantity_base,
+        normalized_base_unit,
+        normalized_ingredients(display_name)
+      )
+    `
+    )
+    .in("id", recipeIds)
+    .returns<RecipeRow[]>();
+
+  throwIfError(error, "Unable to load recipe data");
+
+  const order = new Map(recipeIds.map((id, index) => [id, index]));
+  return asArray<RecipeRow>(data).sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
+}
+
+async function fetchSelectableRecipeRows() {
+  const { data, error } = await supabase
+    .schema("catalog")
+    .from("recipes")
+    .select(
+      `
+      id,
+      title,
+      summary,
+      image_url,
+      source_url,
+      source_name,
+      servings_default,
+      prep_time_minutes,
+      cook_time_minutes,
+      total_time_minutes,
+      meal_role,
+      cuisine_tags,
+      dietary_tags,
+      max_repeat_uses,
+      meal_prep_score,
+      recipe_ingredients(
+        normalized_ingredient_id,
+        raw_text,
+        quantity_value,
+        quantity_unit,
+        normalized_quantity_base,
+        normalized_base_unit,
+        normalized_ingredients(display_name)
+      ),
+      recipe_sources!inner(status)
+    `
+    )
+    .eq("is_selectable", true)
+    .eq("recipe_sources.status", "active")
+    .returns<Array<RecipeRow & { recipe_sources: { status: string } }>>();
+
+  throwIfError(error, "Unable to load recipe catalog");
+  return asArray(data) as RecipeRow[];
+}
+
+function buildRecommendationContext(
+  preset: PlannerPresetState,
+  inventorySnapshot: InventorySnapshotState | null,
+  selectedRows: RecipeRow[]
+): RecommendationContext {
+  const selectedIngredientIds = new Set<string>();
+  for (const row of selectedRows) {
+    for (const ingredient of row.recipe_ingredients) {
+      if (ingredient.normalized_ingredient_id) {
+        selectedIngredientIds.add(ingredient.normalized_ingredient_id);
+      }
+    }
+  }
+
+  return {
+    baselineItems: preset.baselineItems,
+    eaterCount: preset.eaterCount,
+    inventoryIngredientIds: new Set(inventorySnapshot?.ingredientIds ?? []),
+    selectedIngredientIds
+  };
+}
+
+function scoreCandidate(
+  row: RecipeRow,
+  preset: PlannerPresetState,
+  context: RecommendationContext
+) {
+  const ingredientIds = row.recipe_ingredients
+    .map((ingredient) => ingredient.normalized_ingredient_id)
+    .filter((value): value is string => Boolean(value));
+  const overlapCount = ingredientIds.filter((ingredientId) => context.selectedIngredientIds.has(ingredientId)).length;
+  const inventoryOverlapCount = ingredientIds.filter((ingredientId) => context.inventoryIngredientIds.has(ingredientId)).length;
+  const cuisineOverlap =
+    preset.cuisines.length === 0
+      ? 0
+      : asArray<string>(row.cuisine_tags).filter((tag) => preset.cuisines.includes(tag)).length / preset.cuisines.length;
+  const estimatedUses = estimateMealUses(row, preset.eaterCount);
+  const newItemsCount = ingredientIds.filter((ingredientId) => {
+    if (context.selectedIngredientIds.has(ingredientId) || context.inventoryIngredientIds.has(ingredientId)) {
+      return false;
+    }
+
+    const ingredient = row.recipe_ingredients.find((item) => item.normalized_ingredient_id === ingredientId);
+    const displayName = ingredient?.normalized_ingredients?.display_name ?? ingredient?.raw_text ?? "";
+    return !preset.baselineItems.some((item) => item.toLowerCase() === displayName.toLowerCase());
+  }).length;
+
+  const score =
+    overlapCount * 3 +
+    inventoryOverlapCount * 4 +
+    cuisineOverlap * 2 +
+    estimatedUses * 0.75 +
+    (row.meal_prep_score ?? 0) * 2 -
+    newItemsCount * 0.65;
+
+  return {
+    overlapCount,
+    inventoryOverlapCount,
+    newItemsCount,
+    score
+  };
+}
+
+async function getSearchCandidateIds(selectedRecipes: Recipe[]) {
+  if (selectedRecipes.length === 0) {
+    return [];
+  }
+
+  const queryText = selectedRecipes
+    .map((recipe) => `${recipe.title}: ${recipe.ingredients.map((ingredient) => ingredient.name).join(", ")}`)
+    .join("\n");
+
+  const { data: embeddingPayload, error: embeddingError } = await supabase.functions.invoke("query-embedding", {
+    body: { query: queryText }
+  });
+
+  if (embeddingError) {
+    throw new Error(embeddingError.message);
+  }
+
+  const embedding = embeddingPayload?.embedding;
+  if (!Array.isArray(embedding) || embedding.length === 0) {
+    return [];
+  }
+
+  const { data: matches, error: matchError } = await supabase.rpc("match_recipes", {
+    query_embedding: embedding,
+    match_count: 18
+  });
+
+  throwIfError(matchError, "Unable to search similar recipes");
+
+  return asArray<any>(matches).map((row) => row.recipe_id as string);
+}
+
+export async function ensureUserEntitlement() {
+  const { data, error } = await supabase.rpc("ensure_user_entitlement");
+  throwIfError(error, "Unable to initialize account entitlement");
+
+  const row = data as any;
+  return {
+    ownerId: row.owner_id,
+    plan: row.plan,
+    freeCompletedPlanCount: row.free_completed_plan_count,
+    freeCompletedPlanLimit: row.free_completed_plan_limit,
+    premiumCurrentPeriodEnd: row.premium_current_period_end
+  } satisfies EntitlementState;
+}
+
+export async function fetchLatestPreset() {
+  const { data, error } = await supabase
+    .schema("planner")
+    .from("presets")
+    .select(
+      `
+      id,
+      name,
+      horizon_days,
+      target_recipe_count,
+      eater_count,
+      appetite_profile,
+      cuisines,
+      dietary_tags,
+      max_prep_minutes,
+      effort_level,
+      preset_baseline_items(item_name),
+      preset_equipment(equipment_name)
+    `
+    )
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  throwIfError(error, "Unable to load preset");
+  return data ? mapPresetRow(data) : null;
+}
+
+export async function savePreset(preset: PlannerPresetState) {
+  const { data, error } = await supabase
+    .rpc("upsert_current_preset", {
+      p_preset_id: preset.id,
+      p_name: preset.name,
+      p_horizon_days: preset.horizonDays,
+      p_target_recipe_count: preset.targetRecipeCount,
+      p_eater_count: preset.eaterCount,
+      p_appetite_profile: preset.appetiteProfile,
+      p_cuisines: preset.cuisines,
+      p_dietary_tags: preset.dietaryTags,
+      p_excluded_tags: [],
+      p_max_prep_minutes: preset.maxPrepMinutes,
+      p_effort_level: inferEffortLevel(preset.effortLabel),
+      p_baseline_items: preset.baselineItems,
+      p_equipment: preset.equipment
+    })
+    .returns<{ preset_id: string; draft_id: string }>()
+    .single();
+
+  throwIfError(error, "Unable to save preset");
+  if (!data) {
+    throw new Error("Unable to save preset");
+  }
+
+  const payload = data as { preset_id: string; draft_id: string };
+  return {
+    presetId: payload.preset_id,
+    draftId: payload.draft_id
+  };
+}
+
+export async function ensureActiveDraft(presetId: string, targetRecipeCount: number) {
+  const { data, error } = await supabase.rpc("ensure_active_draft", {
+    p_preset_id: presetId,
+    p_target_recipe_count: targetRecipeCount
+  });
+
+  throwIfError(error, "Unable to initialize active draft");
+  return String(data);
+}
+
+export async function fetchDraft(draftId: string) {
+  const { data: draftRow, error: draftError } = await supabase
+    .schema("planner")
+    .from("plan_drafts")
+    .select("id, status, target_recipe_count, selected_recipe_count")
+    .eq("id", draftId)
+    .maybeSingle();
+
+  throwIfError(draftError, "Unable to load active draft");
+
+  if (!draftRow) {
+    return null;
+  }
+
+  const { data: selectedRows, error: selectedError } = await supabase
+    .schema("planner")
+    .from("plan_draft_recipes")
+    .select("recipe_id, selection_order")
+    .eq("draft_id", draftId)
+    .order("selection_order", { ascending: true })
+    .returns<DraftRecipeRow[]>();
+
+  throwIfError(selectedError, "Unable to load draft recipes");
+
+  return {
+    id: draftRow.id,
+    status: draftRow.status,
+    targetRecipeCount: draftRow.target_recipe_count,
+    selectedRecipeCount: draftRow.selected_recipe_count,
+    selectedRecipeIds: asArray(selectedRows).map((row) => row.recipe_id)
+  } satisfies DraftState;
+}
+
+export async function addRecipeToDraft(draftId: string, recipeId: string, selectionOrder: number) {
+  const { error } = await supabase.schema("planner").from("plan_draft_recipes").insert({
+    draft_id: draftId,
+    recipe_id: recipeId,
+    selection_order: selectionOrder,
+    pick_source: "user",
+    is_locked: true
+  });
+
+  throwIfError(error, "Unable to add recipe to draft");
+}
+
+export async function removeRecipeFromDraft(draftId: string, recipeId: string) {
+  const { error } = await supabase
+    .schema("planner")
+    .from("plan_draft_recipes")
+    .delete()
+    .eq("draft_id", draftId)
+    .eq("recipe_id", recipeId);
+
+  throwIfError(error, "Unable to remove recipe from draft");
+}
+
+export async function fetchLatestInventorySnapshot(presetId?: string | null) {
+  let query = supabase
+    .schema("planner")
+    .from("inventory_snapshots")
+    .select("id, raw_input_text, parse_status")
+    .eq("parse_status", "completed")
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (presetId) {
+    query = query.eq("preset_id", presetId);
+  }
+
+  const { data: snapshotRow, error: snapshotError } = await query.maybeSingle();
+  throwIfError(snapshotError, "Unable to load inventory snapshot");
+
+  if (!snapshotRow) {
+    return null;
+  }
+
+  const { data: itemRows, error: itemsError } = await supabase
+    .schema("planner")
+    .from("inventory_items")
+    .select("normalized_ingredient_id, display_name")
+    .eq("snapshot_id", snapshotRow.id);
+
+  throwIfError(itemsError, "Unable to load inventory items");
+
+  return {
+    id: snapshotRow.id,
+    rawInputText: snapshotRow.raw_input_text,
+    parseStatus: snapshotRow.parse_status,
+    ingredientIds: asArray<any>(itemRows)
+      .map((row) => row.normalized_ingredient_id as string | null)
+      .filter((value): value is string => Boolean(value)),
+    displayNames: asArray<any>(itemRows).map((row) => row.display_name as string)
+  } satisfies InventorySnapshotState;
+}
+
+export async function parseInventory(rawText: string, presetId?: string | null) {
+  const { data, error } = await supabase.functions.invoke("parse-inventory", {
+    body: {
+      rawText,
+      presetId: presetId ?? null
+    }
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  return data as { ok: boolean; snapshotId: string; itemCount: number };
+}
+
+export async function fetchDraftRecipes(
+  draft: DraftState,
+  preset: PlannerPresetState,
+  inventorySnapshot: InventorySnapshotState | null
+) {
+  const selectedRows = await fetchRecipeRowsByIds(draft.selectedRecipeIds);
+  const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
+  return selectedRows.map((row) =>
+    mapRecipeRow(row, context, {
+      fitSummary: row.summary ?? "Locked recipe pick from your current draft."
+    })
+  );
+}
+
+export async function fetchRecipeById(
+  recipeId: string,
+  preset: PlannerPresetState,
+  selectedRecipes: Recipe[],
+  inventorySnapshot: InventorySnapshotState | null,
+  recommendationMap: Map<string, Recipe>
+) {
+  const [row] = await fetchRecipeRowsByIds([recipeId]);
+  if (!row) {
+    return null;
+  }
+
+  const selectedRows = await fetchRecipeRowsByIds(selectedRecipes.map((recipe) => recipe.id));
+  const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
+  const recommendedRecipe = recommendationMap.get(recipeId);
+
+  return mapRecipeRow(row, context, {
+    fitSummary: recommendedRecipe?.fitSummary ?? row.summary ?? undefined,
+    reasons: recommendedRecipe?.reasons,
+    newItemsCount: recommendedRecipe?.newItemsCount
+  });
+}
+
+export async function fetchRecommendations(
+  draft: DraftState,
+  preset: PlannerPresetState,
+  inventorySnapshot: InventorySnapshotState | null,
+  selectedRecipes: Recipe[]
+) {
+  const selectedIds = new Set(draft.selectedRecipeIds);
+  const selectedRows = await fetchRecipeRowsByIds(draft.selectedRecipeIds);
+  const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
+
+  const semanticIds = await getSearchCandidateIds(selectedRecipes);
+  const allRows = await fetchSelectableRecipeRows();
+  const ranked = allRows
+    .filter((row) => !selectedIds.has(row.id))
+    .filter((row) => {
+      if (preset.cuisines.length === 0) {
+        return true;
+      }
+
+      const cuisines = asArray<string>(row.cuisine_tags);
+      return cuisines.length === 0 || cuisines.some((tag) => preset.cuisines.includes(tag));
+    })
+    .map((row) => {
+      const score = scoreCandidate(row, preset, context);
+      const semanticBonus = semanticIds.includes(row.id) ? Math.max(3, 18 - semanticIds.indexOf(row.id)) : 0;
+      const reasons = buildReasons({
+        overlapCount: score.overlapCount,
+        inventoryOverlapCount: score.inventoryOverlapCount,
+        newItemsCount: score.newItemsCount,
+        estimatedMealUses: estimateMealUses(row, preset.eaterCount)
+      });
+
+      return {
+        row,
+        score: score.score + semanticBonus,
+        reasons,
+        newItemsCount: score.newItemsCount
+      };
+    })
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 8);
+
+  return ranked.map(({ row, reasons, newItemsCount }) =>
+    mapRecipeRow(row, context, {
+      reasons,
+      newItemsCount,
+      fitSummary:
+        row.summary ??
+        reasons[0]?.body ??
+        "Fits the current recipe draft and keeps the grocery set from drifting into waste-heavy territory."
+    })
+  );
+}
+
+export async function requestPlanCompletion(draftId: string, inventorySnapshotId?: string | null) {
+  const { data, error } = await supabase.functions.invoke("request-plan-completion", {
+    body: {
+      draftId,
+      inventorySnapshotId: inventorySnapshotId ?? null
+    }
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.error) {
+    const nextError = new Error(data.error);
+    (nextError as Error & { code?: string }).code = data.code;
+    throw nextError;
+  }
+
+  return data as { ok: boolean; requestId: string; planId: string; reused?: boolean };
+}
+
+export async function fetchCurrentPlan(preset: PlannerPresetState, inventorySnapshot: InventorySnapshotState | null) {
+  const { data: planRows, error: planError } = await supabase
+    .schema("planner")
+    .from("finished_plans")
+    .select(
+      `
+      id,
+      title,
+      status,
+      estimated_meals_covered,
+      estimated_total_cost_cents,
+      reuse_score,
+      target_recipe_count,
+      selected_recipe_count,
+      added_recipe_count,
+      leftover_disclosure,
+      started_at,
+      archived_at
+    `
+    )
+    .in("status", ["ready", "active"])
+    .order("created_at", { ascending: false })
+    .limit(5)
+    .returns<PlanSummaryRow[]>();
+
+  throwIfError(planError, "Unable to load plan summary");
+
+  const candidates = asArray(planRows);
+  const planRow = candidates.find((row) => row.status === "active") ?? candidates[0];
+  if (!planRow) {
+    return null;
+  }
+
+  const [{ data: planRecipeRows, error: planRecipesError }, { data: taskRows, error: taskError }, { data: blockRows, error: blockError }, { data: swapRows, error: swapError }] =
+    await Promise.all([
+      supabase
+        .schema("planner")
+        .from("plan_recipes")
+        .select("recipe_id, pick_source, sort_order, estimated_meal_uses")
+        .eq("plan_id", planRow.id)
+        .order("sort_order", { ascending: true })
+        .returns<PlanRecipeRow[]>(),
+      supabase
+        .schema("planner")
+        .from("plan_tasks")
+        .select("id, title, details, est_minutes, status, completed_at")
+        .eq("plan_id", planRow.id)
+        .order("sort_order", { ascending: true })
+        .returns<PlanTaskRow[]>(),
+      supabase
+        .schema("planner")
+        .from("plan_blocks")
+        .select("id, label, meal_role, explanation, recipe_id")
+        .eq("plan_id", planRow.id)
+        .order("sort_order", { ascending: true })
+        .returns<PlanBlockRow[]>(),
+      supabase
+        .schema("planner")
+        .from("plan_swap_suggestions")
+        .select("ingredient_name, outgoing_recipe_id, incoming_recipe_id, note")
+        .eq("plan_id", planRow.id)
+        .returns<PlanSwapRow[]>()
+    ]);
+
+  throwIfError(planRecipesError, "Unable to load plan recipes");
+  throwIfError(taskError, "Unable to load plan tasks");
+  throwIfError(blockError, "Unable to load plan blocks");
+  throwIfError(swapError, "Unable to load plan swap suggestions");
+
+  const planRecipeList = asArray(planRecipeRows);
+  const planRecipeIds = planRecipeList.map((row) => row.recipe_id);
+  const recipeRows = await fetchRecipeRowsByIds(planRecipeIds);
+  const recipeLookup = new Map(recipeRows.map((row) => [row.id, row]));
+  const draftRows = recipeRows.filter((row) => planRecipeList.some((item) => item.recipe_id === row.id && item.pick_source === "user"));
+  const recipeContext = buildRecommendationContext(preset, inventorySnapshot, draftRows);
+  const mappedRecipes = planRecipeList.map((row) =>
+    mapRecipeRow(recipeLookup.get(row.recipe_id) as RecipeRow, recipeContext, {
+      fitSummary:
+        row.pick_source === "user"
+          ? "You locked this recipe into the plan."
+          : "Added to complete the package balance around your selected recipes."
+    })
+  );
+
+  const selectedRecipes = mappedRecipes.filter((_, index) => planRecipeList[index]?.pick_source === "user");
+  const systemRecipes = mappedRecipes.filter((_, index) => planRecipeList[index]?.pick_source !== "user");
+
+  const { data: groceryListRows, error: groceryListError } = await supabase
+    .schema("planner")
+    .from("grocery_lists")
+    .select("id, estimated_total_cost_cents, market_accuracy_score")
+    .eq("plan_id", planRow.id)
+    .returns<GroceryListRow[]>();
+
+  throwIfError(groceryListError, "Unable to load grocery list");
+  const groceryList = asArray(groceryListRows)[0] ?? null;
+
+  let groceryItems: GroceryItemRow[] = [];
+  if (groceryList?.id) {
+    const { data: groceryItemRows, error: groceryItemsError } = await supabase
+      .schema("planner")
+      .from("grocery_list_items")
+      .select("id, display_name, quantity_display, aisle_label, temp_zone, item_state, notes")
+      .eq("grocery_list_id", groceryList.id)
+      .order("created_at", { ascending: true })
+      .returns<GroceryItemRow[]>();
+
+    throwIfError(groceryItemsError, "Unable to load grocery items");
+    groceryItems = asArray(groceryItemRows);
+  }
+
+  const recipeTitleLookup = new Map(mappedRecipes.map((recipe) => [recipe.id, recipe.title]));
+  const blocks: PlanBlock[] = asArray(blockRows).map((block) => ({
+    id: block.id,
+    label: block.label,
+    mealRole: block.meal_role ?? "either",
+    recipeTitle: block.recipe_id ? recipeTitleLookup.get(block.recipe_id) ?? "Recipe" : "Recipe",
+    explanation: block.explanation ?? undefined
+  }));
+
+  const tasks: PlanTask[] = asArray(taskRows).map((task) => ({
+    id: task.id,
+    title: task.title,
+    detail: task.details ?? "",
+    estMinutes: task.est_minutes ?? undefined
+  }));
+
+  const leftovers: LeftoverDisclosure[] = Array.isArray(planRow.leftover_disclosure)
+    ? planRow.leftover_disclosure.map((leftover) => ({
+        ingredient: leftover.ingredient_name ?? "Ingredient",
+        amount: leftover.quantity_base != null ? `${leftover.quantity_base} ${leftover.unit ?? ""}`.trim() : "small remainder",
+        status: leftover.status ?? "acceptable_small",
+        note: leftover.note ?? "A small remainder is expected."
+      }))
+    : [];
+
+  const swapSuggestions: SwapSuggestion[] = asArray(swapRows).map((swap) => ({
+    ingredient: swap.ingredient_name,
+    outgoingRecipeTitle: swap.outgoing_recipe_id ? recipeTitleLookup.get(swap.outgoing_recipe_id) ?? "Current recipe" : "Current recipe",
+    incomingRecipeTitle: swap.incoming_recipe_id ? recipeTitleLookup.get(swap.incoming_recipe_id) ?? "Suggested recipe" : "Suggested recipe",
+    note: swap.note
+  }));
+
+  return {
+    status: planRow.status,
+    finishedPlan: {
+      id: planRow.id,
+      title: planRow.title,
+      estimatedMealsCovered: planRow.estimated_meals_covered ?? 0,
+      estimatedTotalCost: (groceryList?.estimated_total_cost_cents ?? planRow.estimated_total_cost_cents ?? 0) / 100,
+      marketAccuracyScore: groceryList?.market_accuracy_score ?? 0.94,
+      reuseScore: planRow.reuse_score ?? 0,
+      selectedRecipeIds: selectedRecipes.map((recipe) => recipe.id),
+      systemRecipeIds: systemRecipes.map((recipe) => recipe.id),
+      blocks,
+      leftovers,
+      swapSuggestions,
+      groceryItems: groceryItems.map((item) => ({
+        id: item.id,
+        name: item.display_name,
+        quantity: item.quantity_display,
+        aisle: item.aisle_label ?? "General Grocery",
+        state: item.item_state,
+        note: item.notes ?? undefined,
+        tempZone: item.temp_zone ?? undefined
+      })),
+      tasks
+    },
+    selectedRecipes,
+    systemRecipes,
+    completedTaskIds: asArray(taskRows)
+      .filter((task) => task.status === "completed" || Boolean(task.completed_at))
+      .map((task) => task.id)
+  } satisfies CurrentPlanBundle;
+}
+
+export async function startPlan(planId: string) {
+  const { error } = await supabase.rpc("start_plan", { p_plan_id: planId });
+  throwIfError(error, "Unable to start plan");
+}
+
+export async function archivePlan(planId: string) {
+  const { error } = await supabase.rpc("archive_plan", { p_plan_id: planId });
+  throwIfError(error, "Unable to archive plan");
+}
+
+export async function toggleTask(taskId: string, shouldComplete: boolean) {
+  const payload = shouldComplete
+    ? { status: "completed", completed_at: new Date().toISOString() }
+    : { status: "pending", completed_at: null };
+
+  const { error } = await supabase
+    .schema("planner")
+    .from("plan_tasks")
+    .update(payload)
+    .eq("id", taskId);
+
+  throwIfError(error, "Unable to update plan task");
+}
+
+export async function fetchArchivedPlans() {
+  const { data: planRows, error: planError } = await supabase
+    .schema("planner")
+    .from("finished_plans")
+    .select("id, title, archived_at")
+    .eq("status", "archived")
+    .order("archived_at", { ascending: false })
+    .returns<Array<{ id: string; title: string; archived_at: string | null }>>();
+
+  throwIfError(planError, "Unable to load archived plans");
+  const plans = asArray(planRows);
+  if (plans.length === 0) {
+    return [];
+  }
+
+  const { data: taskRows, error: taskError } = await supabase
+    .schema("planner")
+    .from("plan_tasks")
+    .select("plan_id, status")
+    .in(
+      "plan_id",
+      plans.map((plan) => plan.id)
+    )
+    .returns<Array<{ plan_id: string; status: "pending" | "completed" }>>();
+
+  throwIfError(taskError, "Unable to load archived task counts");
+
+  const counts = new Map<string, { total: number; completed: number }>();
+  for (const row of asArray(taskRows)) {
+    const current = counts.get(row.plan_id) ?? { total: 0, completed: 0 };
+    current.total += 1;
+    current.completed += row.status === "completed" ? 1 : 0;
+    counts.set(row.plan_id, current);
+  }
+
+  return plans.map((plan) => {
+    const taskCount = counts.get(plan.id) ?? { total: 0, completed: 0 };
+    return {
+      id: plan.id,
+      title: plan.title,
+      endedEarly: taskCount.completed < taskCount.total,
+      completedTasks: taskCount.completed,
+      totalTasks: taskCount.total,
+      archivedAtLabel: plan.archived_at ? new Date(plan.archived_at).toLocaleDateString() : "Archived"
+    } satisfies ArchivedPlanSummary;
+  });
+}
+
+export async function fetchSourceReportCount() {
+  const { data, error } = await supabase.rpc("get_source_report_count");
+  throwIfError(error, "Unable to load source report count");
+  return Number(data ?? 0);
+}
+
+export async function reportRecipeSource(recipeId: string) {
+  const { data, error } = await supabase.functions.invoke("report-recipe-source", {
+    body: { recipeId }
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  return data;
+}
+
+export function clonePreset(preset: PlannerPresetState | null) {
+  return preset
+    ? {
+        ...preset,
+        cuisines: [...preset.cuisines],
+        dietaryTags: [...preset.dietaryTags],
+        baselineItems: [...preset.baselineItems],
+        equipment: [...preset.equipment]
+      }
+    : {
+        ...defaultPreset,
+        cuisines: [...defaultPreset.cuisines],
+        dietaryTags: [...defaultPreset.dietaryTags],
+        baselineItems: [...defaultPreset.baselineItems],
+        equipment: [...defaultPreset.equipment],
+        id: null
+      };
+}
+
+export function toPremiumSummary(entitlement: EntitlementState | null) {
+  if (!entitlement) {
+    return {
+      premium: false,
+      freePlanUsed: false
+    };
+  }
+
+  return {
+    premium: entitlement.plan === "premium",
+    freePlanUsed: entitlement.freeCompletedPlanCount >= entitlement.freeCompletedPlanLimit
+  };
+}
+
+export function asErrorMessage(error: unknown, fallback: string) {
+  return getMessage(error, fallback);
+}

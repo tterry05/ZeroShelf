@@ -1,0 +1,12 @@
+{
+  "name": "zeroshelf",
+  "private": true,
+  "workspaces": [
+    "app/mobile",
+    "packages/shared"
+  ],
+  "scripts": {
+    "start:mobile": "npm --workspace app/mobile run start",
+    "typecheck:mobile": "npm --workspace app/mobile run typecheck"
+  }
+}

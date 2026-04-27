@@ -1,0 +1,27 @@
+import { callGeminiJson, getBackgroundModel } from "../_shared/gemini.ts";
+import { sourceNormalizationPrompt } from "../_shared/prompts.ts";
+import { sourceNormalizationSchema } from "../_shared/schemas.ts";
+
+Deno.serve(async (request) => {
+  const { sourceHtml, sourceUrl, sourceName } = await request.json();
+
+  if (!sourceHtml || !sourceUrl) {
+    return Response.json({ error: "sourceHtml and sourceUrl are required" }, { status: 400 });
+  }
+
+  const payload = await callGeminiJson({
+    systemInstruction: sourceNormalizationPrompt,
+    userPrompt: [
+      `Source URL: ${sourceUrl}`,
+      `Source Name: ${sourceName ?? "unknown"}`,
+      "",
+      sourceHtml
+    ].join("\n"),
+    responseJsonSchema: sourceNormalizationSchema,
+    model: getBackgroundModel(),
+    thinkingLevel: "low",
+    maxOutputTokens: 1200
+  });
+
+  return Response.json(payload);
+});

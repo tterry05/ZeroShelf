@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "ZeroShelf",
+    "slug": "zeroshelf",
+    "scheme": "zeroshelf",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F1EEE7"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

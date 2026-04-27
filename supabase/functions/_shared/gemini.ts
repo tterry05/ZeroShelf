@@ -1,0 +1,105 @@
+const apiKey = Deno.env.get("GEMINI_API_KEY");
+const primaryModel = Deno.env.get("GEMINI_PRIMARY_MODEL") ?? "gemini-3-flash-preview";
+const backgroundModel = Deno.env.get("GEMINI_BACKGROUND_MODEL") ?? "gemini-3.1-flash-lite-preview";
+const embeddingModel = Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-001";
+const embeddingDimensions = Number(Deno.env.get("GEMINI_EMBEDDING_DIMENSIONS") ?? "768");
+
+function assertApiKey() {
+  if (!apiKey) {
+    throw new Error("Missing GEMINI_API_KEY");
+  }
+}
+
+export async function callGeminiJson<T>({
+  systemInstruction,
+  userPrompt,
+  responseJsonSchema,
+  model = primaryModel,
+  thinkingLevel = "minimal",
+  maxOutputTokens = 512
+}: {
+  systemInstruction: string;
+  userPrompt: string;
+  responseJsonSchema: Record<string, unknown>;
+  model?: string;
+  thinkingLevel?: "minimal" | "low" | "medium" | "high";
+  maxOutputTokens?: number;
+}): Promise<T> {
+  assertApiKey();
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemInstruction }]
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: userPrompt }]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseJsonSchema,
+        thinkingConfig: {
+          thinkingLevel
+        },
+        maxOutputTokens
+      }
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini JSON request failed: ${response.status} ${await response.text()}`);
+  }
+
+  const payload = await response.json();
+  const text =
+    payload?.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? "")
+      .join("") ?? "";
+
+  if (!text.trim()) {
+    throw new Error("Gemini JSON response did not contain text content");
+  }
+
+  return JSON.parse(text) as T;
+}
+
+export function getBackgroundModel() {
+  return backgroundModel;
+}
+
+export async function embedText(text: string): Promise<number[]> {
+  assertApiKey();
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      content: {
+        parts: [{ text }]
+      },
+      output_dimensionality: embeddingDimensions
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini embedding request failed: ${response.status} ${await response.text()}`);
+  }
+
+  const payload = await response.json();
+  return payload?.embedding?.values ?? payload?.embeddings?.[0]?.values ?? [];
+}
+
+export function formatSearchQuery(query: string) {
+  return `task: search result | query: ${query.trim()}`;
+}
