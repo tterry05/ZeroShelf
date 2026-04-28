@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { defaultPreset } from "@/lib/defaults";
+import { __test__ } from "@/lib/api";
 
 vi.mock("@/lib/agent-logger", () => ({
   runTraceStep: async (_label: string, work: () => unknown) => await work()
@@ -7,9 +9,6 @@ vi.mock("@/lib/agent-logger", () => ({
 vi.mock("@/lib/supabase", () => ({
   supabase: {}
 }));
-
-import { defaultPreset } from "@/lib/defaults";
-import { __test__ } from "@/lib/api";
 
 describe("api helpers", () => {
   it("formatQuantity returns raw text when missing value/unit", () => {

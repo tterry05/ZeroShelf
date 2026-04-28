@@ -221,6 +221,7 @@ Important:
 - use the same exact value your Edge Functions see as `SUPABASE_SERVICE_ROLE_KEY`
 - on newer projects this is usually the `sb_secret_...` key, not the old legacy JWT
 - the worker consumes the queue under the configured Gemini caps instead of embedding immediately from the trigger
+- each recipe currently costs `1` Gemini embedding request because recipe and ingredient vectors are generated in one batch embedding call
 
 ### 6. Backfill recipe embeddings
 

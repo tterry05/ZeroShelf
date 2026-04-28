@@ -462,6 +462,7 @@ The embedding path is now queue-based instead of trigger-to-Gemini direct:
   - `1000` requests per day
   - `100` requests per minute
   - `30000` tokens per minute
+- each recipe uses `1` Gemini embedding request because the recipe vector and ingredient vector are emitted from one batch embedding call
 - imports can optionally drain the queue immediately, but they stop cleanly when the quota is full
 
 What still needs to happen per environment:

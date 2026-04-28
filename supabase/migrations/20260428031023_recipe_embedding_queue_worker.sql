@@ -1,5 +1,4 @@
 create extension if not exists pg_cron;
-create extension if not exists vault;
 
 alter table ops.recipe_embedding_jobs
   add column if not exists queued_at timestamptz not null default now(),
@@ -59,7 +58,7 @@ begin
     where name = p_vault_name
     limit 1;
   exception
-    when undefined_table then
+    when undefined_table or invalid_schema_name then
       return null;
   end;
 

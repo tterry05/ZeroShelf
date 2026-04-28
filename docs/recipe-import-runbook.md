@@ -48,6 +48,7 @@ The publisher scrape gives us the missing product layer:
   - `1000` requests per day
   - `100` requests per minute
   - `30000` tokens per minute
+- each recipe consumes `1` embedding request because the worker batches the recipe-style vector and ingredient-base vector into a single Gemini `batchEmbedContents` call
 - writes an import artifact JSON file under `artifacts/recipe-imports/`
 - writes import audit rows into:
   - `ops.recipe_import_runs`
