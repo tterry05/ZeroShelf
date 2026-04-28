@@ -128,7 +128,7 @@ supabase secrets set \
   GEMINI_API_KEY=YOUR_REAL_GEMINI_KEY \
   GEMINI_PRIMARY_MODEL=gemini-3-flash-preview \
   GEMINI_BACKGROUND_MODEL=gemini-3.1-flash-lite-preview \
-  GEMINI_EMBEDDING_MODEL=gemini-embedding-001 \
+  GEMINI_EMBEDDING_MODEL=gemini-embedding-2 \
   GEMINI_EMBEDDING_DIMENSIONS=768
 ```
 

@@ -175,22 +175,22 @@ Current runtime defaults in code:
 
 - primary inference: `gemini-3-flash-preview`
 - background inference: `gemini-3.1-flash-lite-preview`
-- embeddings: `gemini-embedding-001`
+- embeddings: `gemini-embedding-2`
 - embedding dimensions: `768`
 
 Why this matters:
 
 - `gemini-3-flash-preview` is the fast structured-output workhorse
 - the background model is cheaper for normalization and non-blocking work
-- Google documents `gemini-embedding-001` as defaulting to `3072` dimensions, with `768`, `1536`, and `3072` as recommended output sizes
+- Google documents `gemini-embedding-2` as supporting flexible dimensions from `128` to `3072`, with `768`, `1536`, and `3072` as the recommended sizes
 - the current embedding flow is intentionally sized for `vector(768)` in Postgres to keep storage and ANN index cost down
-- the shared Gemini helper now manually normalizes reduced `gemini-embedding-001` vectors because Google calls that out for non-3072 outputs
+- `gemini-embedding-2` auto-normalizes truncated dimensions such as `768`, so the helper does not manually renormalize Embedding 2 vectors
 
 Important caveat:
 
-- Google now also documents `gemini-embedding-2`
-- its embedding space is incompatible with `gemini-embedding-001`
-- if you migrate to `gemini-embedding-2`, re-embed the entire recipe catalog before mixing results
+- `gemini-embedding-2` is incompatible with `gemini-embedding-001`
+- if you switch an existing catalog from `001` to `2`, re-embed the entire recipe catalog before mixing results
+- `taskType` is not supported on `gemini-embedding-2`, so the task hint now has to live in the embedding prompt text instead
 
 For now, keep the whole stack on one embedding model at a time.
 

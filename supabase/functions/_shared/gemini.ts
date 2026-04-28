@@ -1,7 +1,7 @@
 const apiKey = Deno.env.get("GEMINI_API_KEY");
 const primaryModel = Deno.env.get("GEMINI_PRIMARY_MODEL") ?? "gemini-3-flash-preview";
 const backgroundModel = Deno.env.get("GEMINI_BACKGROUND_MODEL") ?? "gemini-3.1-flash-lite-preview";
-const embeddingModel = Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-001";
+const embeddingModel = Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-2";
 const embeddingDimensions = Number(Deno.env.get("GEMINI_EMBEDDING_DIMENSIONS") ?? "768");
 
 export type GeminiEmbeddingTaskType =
@@ -95,6 +95,65 @@ function normalizeVector(values: number[]) {
   return values.map((value) => value / magnitude);
 }
 
+function isEmbedding2Model(model: string) {
+  return model === "gemini-embedding-2";
+}
+
+function buildEmbedding2Prompt(
+  text: string,
+  options?: {
+    taskType?: GeminiEmbeddingTaskType;
+    title?: string;
+  }
+) {
+  const normalizedText = text.trim();
+  const normalizedTitle = options?.title?.trim();
+
+  switch (options?.taskType) {
+    case "RETRIEVAL_QUERY":
+    case "CODE_RETRIEVAL_QUERY":
+      return [
+        "Task: embed this user query for semantic retrieval against recipe and meal-planning documents.",
+        `Query: ${normalizedText}`
+      ].join("\n");
+    case "RETRIEVAL_DOCUMENT":
+      return [
+        "Task: embed this recipe document for semantic retrieval.",
+        normalizedTitle ? `Title: ${normalizedTitle}` : null,
+        `Document: ${normalizedText}`
+      ]
+        .filter(Boolean)
+        .join("\n");
+    case "SEMANTIC_SIMILARITY":
+      return [
+        "Task: embed this text for semantic similarity comparison.",
+        `Text: ${normalizedText}`
+      ].join("\n");
+    case "CLASSIFICATION":
+      return [
+        "Task: embed this text for classification.",
+        `Text: ${normalizedText}`
+      ].join("\n");
+    case "CLUSTERING":
+      return [
+        "Task: embed this text for clustering similar items.",
+        `Text: ${normalizedText}`
+      ].join("\n");
+    case "QUESTION_ANSWERING":
+      return [
+        "Task: embed this text for question answering retrieval.",
+        `Text: ${normalizedText}`
+      ].join("\n");
+    case "FACT_VERIFICATION":
+      return [
+        "Task: embed this text for fact verification retrieval.",
+        `Text: ${normalizedText}`
+      ].join("\n");
+    default:
+      return normalizedText;
+  }
+}
+
 export async function embedText(
   text: string,
   options?: {
@@ -103,6 +162,8 @@ export async function embedText(
   }
 ): Promise<number[]> {
   assertApiKey();
+  const usesEmbedding2 = isEmbedding2Model(embeddingModel);
+  const requestText = usesEmbedding2 ? buildEmbedding2Prompt(text, options) : text.trim();
 
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent`, {
     method: "POST",
@@ -112,10 +173,10 @@ export async function embedText(
     },
     body: JSON.stringify({
       content: {
-        parts: [{ text }]
+        parts: [{ text: requestText }]
       },
-      taskType: options?.taskType,
-      title: options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
+      taskType: usesEmbedding2 ? undefined : options?.taskType,
+      title: usesEmbedding2 ? undefined : options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
       outputDimensionality: embeddingDimensions
     })
   });
@@ -132,7 +193,7 @@ export async function embedText(
 
   // Gemini docs note that reduced-dimension outputs from gemini-embedding-001
   // should be normalized manually. Embedding 2 auto-normalizes truncated vectors.
-  if (embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
+  if (!usesEmbedding2 && embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
     return normalizeVector(values);
   }
 
@@ -140,5 +201,5 @@ export async function embedText(
 }
 
 export function formatSearchQuery(query: string) {
-  return `task: search result | query: ${query.trim()}`;
+  return query.trim();
 }
