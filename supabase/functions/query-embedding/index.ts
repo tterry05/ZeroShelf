@@ -1,7 +1,13 @@
-import { createServiceClient } from "../_shared/auth.ts";
+import { createServiceClient, requireUserId } from "../_shared/auth.ts";
 import { embedText, formatSearchQuery } from "../_shared/gemini.ts";
 
 Deno.serve(async (request) => {
+  try {
+    await requireUserId(request);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Unauthorized" }, { status: 401 });
+  }
+
   const { query, recipeId } = await request.json();
 
   if ((!query || typeof query !== "string") && !recipeId) {

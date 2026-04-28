@@ -1,7 +1,13 @@
-import { createServiceClient } from "../_shared/auth.ts";
+import { createServiceClient, requireServiceRoleInvocation } from "../_shared/auth.ts";
 import { embedText } from "../_shared/gemini.ts";
 
 Deno.serve(async (request) => {
+  try {
+    requireServiceRoleInvocation(request);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Forbidden" }, { status: 403 });
+  }
+
   const { recipe_id: recipeId } = await request.json();
 
   if (!recipeId) {

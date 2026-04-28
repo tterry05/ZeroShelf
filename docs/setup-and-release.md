@@ -121,6 +121,8 @@ Inputs:
    `EXPO_PUBLIC_SUPABASE_URL`
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
+Do not add `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The mobile app should only ship the publishable key. Keep `SUPABASE_ANON_KEY` server-side for Supabase tooling and Edge Function auth verification only.
+
 ### Auth configuration
 
 Enable:

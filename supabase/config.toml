@@ -15,6 +15,7 @@ sql_paths = ["./seed.sql"]
 [functions.query-embedding]
 verify_jwt = true
 
+# Internal-only functions authenticate in code by requiring the exact service-role bearer token.
 [functions.recipe-embedding]
 verify_jwt = false
 

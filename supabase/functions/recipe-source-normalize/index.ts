@@ -1,8 +1,15 @@
+import { requireServiceRoleInvocation } from "../_shared/auth.ts";
 import { callGeminiJson, getBackgroundModel } from "../_shared/gemini.ts";
 import { sourceNormalizationPrompt } from "../_shared/prompts.ts";
 import { sourceNormalizationSchema } from "../_shared/schemas.ts";
 
 Deno.serve(async (request) => {
+  try {
+    requireServiceRoleInvocation(request);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Forbidden" }, { status: 403 });
+  }
+
   const { sourceHtml, sourceUrl, sourceName } = await request.json();
 
   if (!sourceHtml || !sourceUrl) {

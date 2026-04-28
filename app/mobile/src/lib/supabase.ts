@@ -5,7 +5,7 @@ import { createClient, processLock } from "@supabase/supabase-js";
 import "react-native-url-polyfill/auto";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const isWeb = process.env.EXPO_OS === "web";
 
 if (!supabaseUrl || !supabaseKey) {

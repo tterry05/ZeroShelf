@@ -1,4 +1,4 @@
-import { createServiceClient, maybeUserId } from "../_shared/auth.ts";
+import { createServiceClient, requireUserId } from "../_shared/auth.ts";
 
 Deno.serve(async (request) => {
   const { recipeId, reason } = await request.json();
@@ -7,7 +7,13 @@ Deno.serve(async (request) => {
     return Response.json({ error: "recipeId is required" }, { status: 400 });
   }
 
-  const ownerId = await maybeUserId(request);
+  let ownerId: string;
+  try {
+    ownerId = await requireUserId(request);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Unauthorized" }, { status: 401 });
+  }
+
   const supabase = createServiceClient();
 
   const { data: recipeRow, error: recipeError } = await supabase

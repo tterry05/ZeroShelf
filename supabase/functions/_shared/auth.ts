@@ -12,11 +12,17 @@ export function createServiceClient() {
   return createClient(getEnv("SUPABASE_URL"), getEnv("SUPABASE_SERVICE_ROLE_KEY"));
 }
 
-export async function requireUserId(request: Request) {
+function getAuthorizationHeader(request: Request) {
   const authorization = request.headers.get("Authorization");
   if (!authorization) {
     throw new Error("Missing Authorization header");
   }
+
+  return authorization;
+}
+
+export async function requireUserId(request: Request) {
+  const authorization = getAuthorizationHeader(request);
 
   const client = createClient(getEnv("SUPABASE_URL"), getEnv("SUPABASE_ANON_KEY"), {
     global: {
@@ -32,6 +38,14 @@ export async function requireUserId(request: Request) {
   }
 
   return data.user.id;
+}
+
+export function requireServiceRoleInvocation(request: Request) {
+  const authorization = getAuthorizationHeader(request);
+  const expectedAuthorization = `Bearer ${getEnv("SUPABASE_SERVICE_ROLE_KEY")}`;
+  if (authorization !== expectedAuthorization) {
+    throw new Error("Forbidden");
+  }
 }
 
 export async function maybeUserId(request: Request) {

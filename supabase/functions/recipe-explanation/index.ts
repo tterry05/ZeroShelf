@@ -1,3 +1,4 @@
+import { requireServiceRoleInvocation } from "../_shared/auth.ts";
 import { callGeminiJson, getBackgroundModel } from "../_shared/gemini.ts";
 import {
   compatibilityExplanationPrompt,
@@ -6,6 +7,12 @@ import {
 import { compatibilityExplanationSchema, leftoverTipSchema } from "../_shared/schemas.ts";
 
 Deno.serve(async (request) => {
+  try {
+    requireServiceRoleInvocation(request);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Forbidden" }, { status: 403 });
+  }
+
   const { mode, facts } = await request.json();
 
   if (!mode || !facts) {
