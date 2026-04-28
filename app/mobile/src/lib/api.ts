@@ -60,6 +60,8 @@ type RecipeRow = {
   image_url: string | null;
   source_url: string;
   source_name: string;
+  publisher_name: string | null;
+  publisher_url: string | null;
   source_category: string | null;
   source_area: string | null;
   servings_default: number | null;
@@ -73,6 +75,38 @@ type RecipeRow = {
   goal_tags: string[] | null;
   max_repeat_uses: number | null;
   meal_prep_score: number | null;
+  quality_score: number | null;
+  quality_score_source: string | null;
+  source_rating_value: number | null;
+  source_rating_count: number | null;
+  source_rating_scale: number | null;
+  hosted_content_status: "external_only" | "hosted_snapshot" | "needs_review";
+  recipe_contents:
+    | {
+        content_status: "external_only" | "hosted_snapshot" | "needs_review";
+        content_source: string;
+        author_name: string | null;
+        attribution_text: string | null;
+        yield_text: string | null;
+        time_text: string | null;
+        hero_description: string | null;
+        instruction_steps: unknown[] | null;
+        equipment_items: string[] | null;
+        storage_notes: string | null;
+      }
+    | Array<{
+        content_status: "external_only" | "hosted_snapshot" | "needs_review";
+        content_source: string;
+        author_name: string | null;
+        attribution_text: string | null;
+        yield_text: string | null;
+        time_text: string | null;
+        hero_description: string | null;
+        instruction_steps: unknown[] | null;
+        equipment_items: string[] | null;
+        storage_notes: string | null;
+      }>
+    | null;
   recipe_ingredients: Array<{
     normalized_ingredient_id: string | null;
     raw_text: string;
@@ -176,6 +210,14 @@ type PlanSwapRow = {
 
 function asArray<T>(value: T[] | null | undefined) {
   return Array.isArray(value) ? value : [];
+}
+
+function asNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function asString(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 function getMessage(error: unknown, fallback: string) {
@@ -361,11 +403,15 @@ function mapRecipeRow(
       estimatedMealUses
     });
 
+  const content = getRecipeContentRow(row);
+
   return {
     id: row.id,
     title: row.title,
     sourceName: row.source_name,
     sourceUrl: row.source_url,
+    publisherName: row.publisher_name ?? row.source_name,
+    publisherUrl: row.publisher_url ?? row.source_url,
     sourceCategory: row.source_category,
     sourceArea: row.source_area,
     imageUrl:
@@ -384,7 +430,26 @@ function mapRecipeRow(
       row.summary ??
       (reasons[0]?.body ?? "Fits the current draft without creating an avoidable amount of leftover ingredients."),
     reasons,
-    ingredients
+    ingredients,
+    quality: {
+      score: row.quality_score ?? null,
+      scoreSource: row.quality_score_source ?? null,
+      ratingValue: row.source_rating_value ?? null,
+      ratingCount: row.source_rating_count ?? null,
+      ratingScale: row.source_rating_scale ?? null
+    },
+    content: {
+      status: content?.content_status ?? row.hosted_content_status,
+      contentSource: content?.content_source ?? null,
+      authorName: content?.author_name ?? null,
+      attributionText: content?.attribution_text ?? null,
+      yieldText: content?.yield_text ?? null,
+      timeText: content?.time_text ?? null,
+      heroDescription: content?.hero_description ?? null,
+      equipment: asArray<string>(content?.equipment_items),
+      instructions: parseInstructionSteps(content?.instruction_steps),
+      storageNotes: content?.storage_notes ?? null
+    }
   };
 }
 
@@ -404,6 +469,8 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
       image_url,
       source_url,
       source_name,
+      publisher_name,
+      publisher_url,
       source_category,
       source_area,
       servings_default,
@@ -417,6 +484,24 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
       goal_tags,
       max_repeat_uses,
       meal_prep_score,
+      quality_score,
+      quality_score_source,
+      source_rating_value,
+      source_rating_count,
+      source_rating_scale,
+      hosted_content_status,
+      recipe_contents(
+        content_status,
+        content_source,
+        author_name,
+        attribution_text,
+        yield_text,
+        time_text,
+        hero_description,
+        instruction_steps,
+        equipment_items,
+        storage_notes
+      ),
       recipe_ingredients(
         normalized_ingredient_id,
         raw_text,
@@ -461,6 +546,42 @@ function buildRecommendationContext(
 
 function uniqueText(values: Array<string | null | undefined>) {
   return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
+}
+
+function getRecipeContentRow(row: RecipeRow) {
+  if (Array.isArray(row.recipe_contents)) {
+    return row.recipe_contents[0] ?? null;
+  }
+
+  return row.recipe_contents ?? null;
+}
+
+function parseInstructionSteps(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item, index) => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const text = asString(record.text) ?? asString(record.instruction) ?? asString(record.body);
+      if (!text) {
+        return null;
+      }
+
+      return {
+        stepNumber: Math.max(1, Math.trunc(asNumber(record.step_number) ?? asNumber(record.stepNumber) ?? index + 1)),
+        text,
+        detail: asString(record.detail),
+        durationText: asString(record.duration_text) ?? asString(record.duration),
+        temperatureText: asString(record.temperature_text) ?? asString(record.temperature)
+      };
+    })
+    .filter((step): step is NonNullable<typeof step> => Boolean(step));
 }
 
 function buildIngredientSearchText(

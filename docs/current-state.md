@@ -123,17 +123,21 @@ Important product behavior:
 
 Implemented:
 
-- recipe title, image, source, time, servings
+- recipe title, image, publisher, time, servings
+- recipe quality strip
+- hosted snapshot status
 - ingredient list
+- hosted cooking steps when imported content exists
 - compatibility reasons
 - add-to-plan action
-- external source handoff
+- external source fallback
 - broken-source reporting
 
 Important product behavior:
 
-- recipes are permanently linked out to external sources
-- ZeroShelf is not trying to host full cooking instructions itself
+- ZeroShelf can now host a recipe snapshot when the import pipeline successfully extracts structured recipe markup
+- the original publisher link still stays visible as the canonical backup path
+- recipe quality is now part of the product, not just a back-office import concern
 
 ### 6. Plan Completion
 

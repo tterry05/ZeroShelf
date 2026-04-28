@@ -3,6 +3,7 @@ import type { RecipeGoalTag } from "./recipe-goals";
 export type MealRole = "lunch" | "dinner" | "either";
 
 export type PantryStatus = "in_draft" | "required" | "baseline";
+export type HostedContentStatus = "external_only" | "hosted_snapshot" | "needs_review";
 
 export type CompatibilityKind =
   | "grocery_reuse"
@@ -25,11 +26,42 @@ export interface RecipeIngredient {
   pantryStatus: PantryStatus;
 }
 
+export interface RecipeQuality {
+  score: number | null;
+  scoreSource: string | null;
+  ratingValue: number | null;
+  ratingCount: number | null;
+  ratingScale: number | null;
+}
+
+export interface RecipeStep {
+  stepNumber: number;
+  text: string;
+  detail: string | null;
+  durationText: string | null;
+  temperatureText: string | null;
+}
+
+export interface HostedRecipeContent {
+  status: HostedContentStatus;
+  contentSource: string | null;
+  authorName: string | null;
+  attributionText: string | null;
+  yieldText: string | null;
+  timeText: string | null;
+  heroDescription: string | null;
+  equipment: string[];
+  instructions: RecipeStep[];
+  storageNotes: string | null;
+}
+
 export interface Recipe {
   id: string;
   title: string;
   sourceName: string;
   sourceUrl: string;
+  publisherName: string | null;
+  publisherUrl: string | null;
   sourceCategory: string | null;
   sourceArea: string | null;
   imageUrl: string;
@@ -44,6 +76,8 @@ export interface Recipe {
   fitSummary: string;
   reasons: CompatibilityReason[];
   ingredients: RecipeIngredient[];
+  quality: RecipeQuality;
+  content: HostedRecipeContent;
 }
 
 export interface PresetSummary {

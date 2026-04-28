@@ -13,6 +13,43 @@ function fireTap() {
   }
 }
 
+function formatCompactCount(value: number | null) {
+  if (value == null || value <= 0) {
+    return null;
+  }
+
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
+  }
+
+  return `${Math.round(value)}`;
+}
+
+function getRecipeQualityLabel(recipe: Recipe) {
+  if (recipe.quality.score != null) {
+    return `quality ${Math.round(recipe.quality.score)}`;
+  }
+
+  if (recipe.quality.ratingValue != null) {
+    const scale = recipe.quality.ratingScale ?? 5;
+    return `${recipe.quality.ratingValue.toFixed(1)}/${scale}`;
+  }
+
+  return null;
+}
+
+function getRecipeSourceStateLabel(recipe: Recipe) {
+  if (recipe.content.status === "hosted_snapshot") {
+    return "hosted recipe";
+  }
+
+  if (recipe.content.status === "needs_review") {
+    return "review content";
+  }
+
+  return "source link";
+}
+
 export function SectionCard({ children }: { children: React.ReactNode }) {
   return (
     <View
@@ -210,29 +247,63 @@ export function RecipeCard({
               }}
             />
             <View style={{ gap: 6 }}>
-              <View
-                style={{
-                  alignSelf: "flex-start",
-                  backgroundColor: recipe.newItemsCount <= 3 ? theme.colors.primarySoft : theme.colors.warningSoft,
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  paddingVertical: 4
-                }}
-              >
-                <Text
-                  selectable
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <View
                   style={{
-                    color: recipe.newItemsCount <= 3 ? theme.colors.primary : theme.colors.warning,
-                    fontSize: 11,
-                    fontWeight: "700",
-                    letterSpacing: 0.8
+                    alignSelf: "flex-start",
+                    backgroundColor: recipe.newItemsCount <= 3 ? theme.colors.primarySoft : theme.colors.warningSoft,
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4
                   }}
                 >
-                  {recipe.newItemsCount <= 3 ? "HIGH EFFICIENCY MATCH" : "MODERATE MATCH"}
-                </Text>
+                  <Text
+                    selectable
+                    style={{
+                      color: recipe.newItemsCount <= 3 ? theme.colors.primary : theme.colors.warning,
+                      fontSize: 11,
+                      fontWeight: "700",
+                      letterSpacing: 0.8
+                    }}
+                  >
+                    {recipe.newItemsCount <= 3 ? "HIGH EFFICIENCY MATCH" : "MODERATE MATCH"}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    alignSelf: "flex-start",
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4
+                  }}
+                >
+                  <Text selectable style={{ color: theme.colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.8 }}>
+                    {getRecipeSourceStateLabel(recipe).toUpperCase()}
+                  </Text>
+                </View>
+                {getRecipeQualityLabel(recipe) ? (
+                  <View
+                    style={{
+                      alignSelf: "flex-start",
+                      backgroundColor: theme.colors.warningSoft,
+                      borderRadius: 999,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4
+                    }}
+                  >
+                    <Text selectable style={{ color: theme.colors.warning, fontSize: 11, fontWeight: "700", letterSpacing: 0.8 }}>
+                      {getRecipeQualityLabel(recipe)?.toUpperCase()}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
                 {recipe.title}
+              </Text>
+              <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14 }}>
+                from {recipe.publisherName ?? recipe.sourceName}
+                {recipe.quality.ratingCount ? ` · ${formatCompactCount(recipe.quality.ratingCount)} ratings` : ""}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {recipe.goalTags.slice(0, 2).map((tag) => (
