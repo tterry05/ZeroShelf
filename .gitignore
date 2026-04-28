@@ -3,3 +3,4 @@ node_modules/
 app/mobile/.expo/
 app/mobile/.expo-shared/
 supabase/.temp/
+artifacts/

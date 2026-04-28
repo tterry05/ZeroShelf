@@ -8,6 +8,8 @@
   "scripts": {
     "db:push": "supabase db push",
     "deploy:functions": "supabase functions deploy parse-inventory query-embedding recipe-embedding recipe-explanation recipe-source-normalize report-recipe-source request-plan-completion",
+    "import:themealdb": "node scripts/import-themealdb.mjs",
+    "import:verify": "node scripts/verify-recipe-import.mjs",
     "lint": "eslint app/mobile packages/shared --ext .ts,.tsx,.js",
     "semantic-search:smoke": "node scripts/semantic-search-smoke.mjs",
     "start:mobile": "npm --workspace app/mobile run start",
@@ -16,6 +18,9 @@
     "typecheck:functions": "node scripts/check-supabase-functions.cjs",
     "typecheck:mobile": "npm --workspace app/mobile run typecheck",
     "verify": "npm run typecheck && npm run lint && npm run test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.4"
   },
   "devDependencies": {
     "eslint": "^9.39.1",
