@@ -14,6 +14,7 @@ const config: ExpoConfig = {
   slug: "zeroshelf",
   scheme: "zeroshelf",
   version: "1.0.0",
+  icon: "./assets/icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
   plugins: ["expo-router", "expo-secure-store", "expo-web-browser"],
@@ -26,12 +27,15 @@ const config: ExpoConfig = {
   },
   android: {
     adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon-foreground.png",
+      monochromeImage: "./assets/adaptive-icon-monochrome.png",
       backgroundColor: "#F1EEE7"
     },
     ...(androidPackage ? { package: androidPackage } : {})
   },
   web: {
-    bundler: "metro"
+    bundler: "metro",
+    favicon: "./assets/icon.png"
   },
   extra: {
     publicEnv: {

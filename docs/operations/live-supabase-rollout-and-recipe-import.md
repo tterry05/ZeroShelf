@@ -3,7 +3,7 @@
 Current note:
 
 - this document still contains the older TheMealDB-first rollout details
-- the current rated-source import path is documented in [recipe-import-runbook.md](/C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/recipe-import-runbook.md)
+- the current rated-source import path is documented in [recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>)
 - use the Punchfork + hosted snapshot flow unless you are intentionally testing the legacy importer
 
 ## Current live state
@@ -31,6 +31,7 @@ Applied migrations:
 Live functions now on the project:
 
 - `parse-inventory`
+- `process-embedding-queue`
 - `query-embedding`
 - `recipe-embedding`
 - `recipe-explanation`
@@ -48,7 +49,7 @@ You still need to do these:
 2. Replace the placeholder Supabase secrets that were synced from local `.env`, especially `GEMINI_API_KEY`.
 3. Enable anonymous auth in Supabase.
 4. Configure Google auth in Supabase.
-5. Set the database settings used by the recipe-embedding trigger.
+5. Set the database settings used by the embedding queue worker and cron trigger.
 6. Run an embedding backfill for recipes that already exist in the catalog.
 
 ## What I pushed
@@ -497,7 +498,7 @@ Build the recipe embedding backfill and semantic QA workflow for ZeroShelf.
 
 Requirements:
 - Backfill embeddings for all catalog.recipes where embedding is null.
-- Use the existing recipe-embedding Edge Function.
+- Use the existing queue worker and shared embedding logic, not one direct call per row.
 - Add resumable batching.
 - Add a report that counts embedded vs non-embedded recipes.
 - Add semantic QA queries that confirm expected nearest-neighbor matches.
