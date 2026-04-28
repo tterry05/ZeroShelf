@@ -166,47 +166,76 @@ In Supabase Dashboard:
 5. Add the mobile redirect scheme:
    `zeroshelf://`
 
-### 5. Set database settings for recipe-embedding triggers
+### 5. Configure the queue worker trigger path
 
-The `catalog.recipes` and `catalog.recipe_ingredients` triggers queue embedding work by calling:
+The recipe triggers no longer call the embedding function directly.
 
-- `app.settings.recipe_embedding_edge_url`
-- `app.settings.service_token`
+They only enqueue rows in `ops.recipe_embedding_jobs`.
 
-Those database settings are not configured automatically.
+To actually drain the queue on a schedule, the database needs one worker URL and one bearer token. The new migration supports either:
 
-Run this in the Supabase SQL editor:
+- database settings, or
+- Supabase Vault secrets
+
+Recommended SQL editor setup:
 
 ```sql
 alter database postgres
-set app.settings.recipe_embedding_edge_url = 'https://qmfgopwpwhsutrnxtoof.supabase.co/functions/v1/recipe-embedding';
+set app.settings.recipe_embedding_queue_worker_url = 'https://qmfgopwpwhsutrnxtoof.supabase.co/functions/v1/process-embedding-queue';
 
 alter database postgres
 set app.settings.service_token = 'YOUR_SUPABASE_SERVICE_ROLE_SECRET';
+
+alter database postgres
+set app.settings.gemini_embedding_requests_per_day = '1000';
+
+alter database postgres
+set app.settings.gemini_embedding_requests_per_minute = '100';
+
+alter database postgres
+set app.settings.gemini_embedding_tokens_per_minute = '30000';
+```
+
+Or store the URL / token in Vault instead:
+
+```sql
+select vault.create_secret(
+  'https://qmfgopwpwhsutrnxtoof.supabase.co/functions/v1/process-embedding-queue',
+  'recipe_embedding_queue_worker_url'
+);
+
+select vault.create_secret(
+  'YOUR_SUPABASE_SERVICE_ROLE_SECRET',
+  'service_role_key'
+);
+```
+
+Then schedule the queue worker:
+
+```sql
+select ops.schedule_recipe_embedding_queue_worker('* * * * *');
 ```
 
 Important:
 
 - use the same exact value your Edge Functions see as `SUPABASE_SERVICE_ROLE_KEY`
 - on newer projects this is usually the `sb_secret_...` key, not the old legacy JWT
-
-After setting those values, reconnect any long-lived DB clients before testing.
+- the worker consumes the queue under the configured Gemini caps instead of embedding immediately from the trigger
 
 ### 6. Backfill recipe embeddings
 
-Existing seeded recipes will not automatically gain embeddings unless:
+Existing recipes will not gain embeddings until the queue worker runs.
 
-- the trigger settings above are present, and
-- you touch the recipe rows, or
-- you run an explicit backfill
+You now have two safe backfill paths:
 
-Do not assume vector search is ready until you backfill.
+1. touch or re-import rows so the triggers enqueue them, then let cron drain the queue
+2. run the queue worker manually:
 
-Recommended backfill pattern:
+```bash
+node scripts/process-embedding-queue.mjs
+```
 
-1. Select all recipes where `embedding is null`
-2. Call the `recipe-embedding` function for each recipe
-3. Re-run until no rows remain with null embeddings
+Do not assume vector search is ready until the queue is mostly drained and embeddings are populated.
 
 ### 7. Verify after setup
 
@@ -222,6 +251,7 @@ Expected result:
 
 - all repo checks pass
 - semantic smoke test returns top recipe matches from the seed catalog
+- the embedding queue drains without exceeding Gemini limits
 
 ## Recommended open recipe source
 

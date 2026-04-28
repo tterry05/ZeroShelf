@@ -554,7 +554,7 @@ Use Supabase Postgres with:
 - `pg_net` extension
 - `vector(768)` columns
 
-Use `gemini-embedding-001` with `outputDimensionality = 768`.
+Use `gemini-embedding-2` with `outputDimensionality = 768`.
 
 768 dimensions are the practical default here because Google documents 768 as a recommended embedding size and it keeps storage and index costs reasonable while still supporting semantic retrieval.
 
@@ -865,7 +865,7 @@ Official Google docs currently show:
 
 - general fast inference model: `gemini-3-flash-preview`
 - low-cost 3.1-series flash variant: `gemini-3.1-flash-lite-preview`
-- stable embedding model: `gemini-embedding-001`
+- stable embedding model: `gemini-embedding-2`
 
 The docs do not currently show a general `gemini-3.1-flash` endpoint code on the public models pages I verified for this rewrite.
 
@@ -873,14 +873,14 @@ Therefore:
 
 - default user-facing inference model: `gemini-3-flash-preview`
 - default background low-cost model when acceptable: `gemini-3.1-flash-lite-preview`
-- default embedding model: `gemini-embedding-001`
+- default embedding model: `gemini-embedding-2`
 
 Use runtime configuration, not hardcoded literals scattered across the codebase:
 
 ```text
 GEMINI_PRIMARY_MODEL=gemini-3-flash-preview
 GEMINI_BACKGROUND_MODEL=gemini-3.1-flash-lite-preview
-GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_EMBEDDING_MODEL=gemini-embedding-2
 GEMINI_EMBEDDING_DIMENSIONS=768
 ```
 
@@ -1764,7 +1764,7 @@ Responsibilities:
 
 - load the recipe row
 - call `catalog.format_recipe_embedding_text`
-- request `gemini-embedding-001` with `outputDimensionality = 768`
+- request `gemini-embedding-2` with `outputDimensionality = 768`
 - update `catalog.recipes.embedding`
 - set `embedding_updated_at`
 - mark job status

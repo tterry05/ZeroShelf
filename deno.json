@@ -1,0 +1,6 @@
+{
+  "tasks": {
+    "test:edge": "deno test -A --coverage=coverage/edge supabase/functions/tests",
+    "coverage:edge": "deno coverage coverage/edge --lcov > coverage/edge.lcov"
+  }
+}

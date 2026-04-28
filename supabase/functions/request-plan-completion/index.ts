@@ -899,7 +899,7 @@ async function buildModelCompletion(context: DraftContext) {
   });
 }
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   let draftId: string | null = null;
   let inventorySnapshotId: string | null = null;
 
@@ -1019,4 +1019,8 @@ Deno.serve(async (request) => {
 
     return Response.json({ error: message }, { status: 500 });
   }
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

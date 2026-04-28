@@ -1,7 +1,7 @@
 import { createServiceClient, requireServiceRoleInvocation } from "../_shared/auth.ts";
-import { embedText } from "../_shared/gemini.ts";
+import { embedTexts } from "../_shared/gemini.ts";
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   try {
     requireServiceRoleInvocation(request);
   } catch (error) {
@@ -69,15 +69,21 @@ Deno.serve(async (request) => {
     );
   }
 
-  const [embedding, ingredientEmbedding] = await Promise.all([
-    embedText(String(recipeTextRow), {
-      taskType: "RETRIEVAL_DOCUMENT",
-      title: recipeMeta.title
-    }),
-    embedText(String(ingredientTextRow), {
-      taskType: "RETRIEVAL_DOCUMENT",
-      title: recipeMeta.title
-    })
+  const [embedding, ingredientEmbedding] = await embedTexts([
+    {
+      text: String(recipeTextRow),
+      options: {
+        taskType: "RETRIEVAL_DOCUMENT",
+        title: recipeMeta.title
+      }
+    },
+    {
+      text: String(ingredientTextRow),
+      options: {
+        taskType: "RETRIEVAL_DOCUMENT",
+        title: recipeMeta.title
+      }
+    }
   ]);
 
   const { error: updateError } = await supabase
@@ -108,4 +114,8 @@ Deno.serve(async (request) => {
   }).eq("recipe_id", recipeId);
 
   return Response.json({ ok: true, recipeId });
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

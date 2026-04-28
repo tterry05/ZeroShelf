@@ -161,24 +161,63 @@ export async function embedText(
     title?: string;
   }
 ): Promise<number[]> {
+  const [embedding] = await embedTexts([{ text, options }]);
+  return embedding ?? [];
+}
+
+export async function embedTexts(
+  inputs: Array<{
+    text: string;
+    options?: {
+      taskType?: GeminiEmbeddingTaskType;
+      title?: string;
+    };
+  }>
+): Promise<number[][]> {
   assertApiKey();
   const usesEmbedding2 = isEmbedding2Model(embeddingModel);
-  const requestText = usesEmbedding2 ? buildEmbedding2Prompt(text, options) : text.trim();
+  const requests = inputs
+    .map(({ text, options }) => {
+      const requestText = usesEmbedding2 ? buildEmbedding2Prompt(text, options) : text.trim();
+      if (!requestText) {
+        return null;
+      }
 
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent`, {
+      return {
+        model: `models/${embeddingModel}`,
+        content: {
+          parts: [{ text: requestText }]
+        },
+        taskType: usesEmbedding2 ? undefined : options?.taskType,
+        title: usesEmbedding2 ? undefined : options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
+        outputDimensionality: embeddingDimensions
+      };
+    })
+    .filter(Boolean);
+
+  if (requests.length === 0) {
+    return [];
+  }
+
+  const endpoint = requests.length === 1 ? "embedContent" : "batchEmbedContents";
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey
     },
-    body: JSON.stringify({
-      content: {
-        parts: [{ text: requestText }]
-      },
-      taskType: usesEmbedding2 ? undefined : options?.taskType,
-      title: usesEmbedding2 ? undefined : options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
-      outputDimensionality: embeddingDimensions
-    })
+    body: JSON.stringify(
+      requests.length === 1
+        ? {
+            content: requests[0].content,
+            taskType: requests[0].taskType,
+            title: requests[0].title,
+            outputDimensionality: requests[0].outputDimensionality
+          }
+        : {
+            requests
+          }
+    )
   });
 
   if (!response.ok) {
@@ -186,18 +225,26 @@ export async function embedText(
   }
 
   const payload = await response.json();
-  const values = payload?.embedding?.values ?? payload?.embeddings?.[0]?.values ?? [];
-  if (!Array.isArray(values)) {
-    return [];
-  }
+  const valuesList =
+    requests.length === 1
+      ? [payload?.embedding?.values ?? payload?.embeddings?.[0]?.values ?? []]
+      : Array.isArray(payload?.embeddings)
+        ? payload.embeddings.map((embedding: { values?: number[] }) => embedding?.values ?? [])
+        : [];
 
-  // Gemini docs note that reduced-dimension outputs from gemini-embedding-001
-  // should be normalized manually. Embedding 2 auto-normalizes truncated vectors.
-  if (!usesEmbedding2 && embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
-    return normalizeVector(values);
-  }
+  return valuesList.map((values: unknown) => {
+    if (!Array.isArray(values)) {
+      return [];
+    }
 
-  return values;
+    // Gemini docs note that reduced-dimension outputs from gemini-embedding-001
+    // should be normalized manually. Embedding 2 auto-normalizes truncated vectors.
+    if (!usesEmbedding2 && embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
+      return normalizeVector(values as number[]);
+    }
+
+    return values as number[];
+  });
 }
 
 export function formatSearchQuery(query: string) {

@@ -43,10 +43,11 @@ The publisher scrape gives us the missing product layer:
   - `catalog.recipe_contents`
   - `catalog.recipe_ingredients`
   - `catalog.normalized_ingredients`
-- calls the deployed `recipe-embedding` function so both:
-  - `embedding`
-  - `ingredient_embedding`
-  are generated
+- lets Postgres triggers queue embedding refresh jobs
+- optionally drains the queue through the deployed `process-embedding-queue` function while staying inside the Gemini embedding budget:
+  - `1000` requests per day
+  - `100` requests per minute
+  - `30000` tokens per minute
 - writes an import artifact JSON file under `artifacts/recipe-imports/`
 - writes import audit rows into:
   - `ops.recipe_import_runs`
@@ -72,6 +73,7 @@ Notes:
 
 - Gemini is not called from the local script directly.
 - The importer relies on deployed Supabase Edge Functions, so your Supabase project must already have the Gemini secrets set.
+- The importer no longer brute-forces `recipe-embedding` per recipe. It enqueues jobs and drains them through the queue worker.
 - Punchfork is the quality/discovery feed. The hosted recipe page still depends on what the original publisher exposes in structured markup.
 
 ## First-time setup
@@ -88,6 +90,8 @@ The DB push is important because the importer uses:
 - `catalog.recipe_contents`
 - `ops.recipe_import_runs`
 - `ops.recipe_import_run_items`
+- the recipe embedding queue tables and quota windows
+- the `process-embedding-queue` worker function
 
 ## Recommended first run
 
@@ -102,6 +106,7 @@ That gives you:
 - a strict quality bar
 - a manageable batch for UI review
 - early visibility into how much hosted content the scrape is actually finding
+- a safe queue drain after import instead of immediate per-row embedding calls
 
 ## Dry run
 
@@ -149,7 +154,19 @@ Only use this if Gemini is temporarily unavailable. The import still works, but 
 npm run import:punchfork -- --limit 10 --skip-embeddings
 ```
 
-Only use this if you want to import first and backfill later.
+Only use this if you want to import first and drain the embedding queue later.
+
+### Import now but leave the queue alone
+
+```bash
+npm run import:punchfork -- --limit 10 --no-drain-embeddings
+```
+
+Use this when:
+
+- you want the DB triggers to queue all recipes first
+- you want the scheduled worker to handle them in the background
+- you want to run a separate manual drain later
 
 ### Reduce rate pressure on source sites
 
@@ -183,6 +200,8 @@ What the verifier checks:
 - hosted instruction coverage
 - compatibility ranking returns ingredient-overlap recommendations from the imported set
 
+If you imported with `--no-drain-embeddings`, run the queue worker first or expect the embedding checks to fail.
+
 ## What success looks like
 
 For a good import run:
@@ -191,6 +210,7 @@ For a good import run:
 - recipe detail pages can show hosted instructions for a meaningful share of imports
 - recipes still have original publisher attribution and external fallback links
 - imported recipes appear in planner recommendations
+- the queue drain stops cleanly once it hits Gemini limits instead of pushing into 429s
 - `npm run import:verify -- --source-key punchfork` passes
 
 ## What to review manually after import
@@ -209,11 +229,14 @@ For a good import run:
 - Hosted instructions depend on source-page structured markup quality.
 - Some publishers expose ingredients clearly but weak or incomplete instructions.
 - We still need a publisher-review policy before doing very large imports.
+- Very large imports can span multiple minutes or multiple days because the embedding queue respects Gemini limits.
 - TheMealDB importer still exists, but it is now a fallback path, not the recommended source.
 
 ## Main commands
 
 ```bash
 npm run import:punchfork -- --limit 12 --per-query-limit 6 --min-rating 82
+npm run import:punchfork -- --limit 12 --per-query-limit 6 --min-rating 82 --no-drain-embeddings
+node scripts/process-embedding-queue.mjs
 npm run import:verify -- --source-key punchfork
 ```

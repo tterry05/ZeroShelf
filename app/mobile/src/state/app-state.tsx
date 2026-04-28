@@ -4,7 +4,7 @@ import type {
   Recipe,
   RecipeGoalTag
 } from "@zeroshelf/shared";
-import { configureStore, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { configureStore, createSlice, type Middleware, type PayloadAction } from "@reduxjs/toolkit";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import { makeRedirectUri } from "expo-auth-session";
 import * as Linking from "expo-linking";
@@ -43,6 +43,8 @@ import {
   toPremiumSummary,
   toggleTask
 } from "@/lib/api";
+import type { AgentTraceContext } from "@/lib/agent-logger";
+import { createTraceContext, logAgentEvent, logFallbackEvent, reportRuntimeIssue, runTraceStep } from "@/lib/agent-logger";
 import { defaultPreset } from "@/lib/defaults";
 import { revenueCatConfigured, supabase } from "@/lib/supabase";
 
@@ -121,6 +123,63 @@ type AppStateSlice = {
 };
 
 const AppStateContext = React.createContext<AppStateValue | null>(null);
+
+function summarizeForLog(value: unknown, depth = 0): unknown {
+  if (value == null || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    return value.length > 180 ? `${value.slice(0, 177)}...` : value;
+  }
+
+  if (Array.isArray(value)) {
+    if (depth >= 1) {
+      return {
+        kind: "array",
+        length: value.length
+      };
+    }
+
+    return value.slice(0, 5).map((item) => summarizeForLog(item, depth + 1));
+  }
+
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record);
+
+    if (depth >= 1) {
+      return {
+        kind: "object",
+        keys: keys.slice(0, 10)
+      };
+    }
+
+    return Object.fromEntries(keys.slice(0, 12).map((key) => [key, summarizeForLog(record[key], depth + 1)]));
+  }
+
+  return String(value);
+}
+
+function summarizeState(state: AppStateSlice) {
+  return {
+    archivedPlanCount: state.archivedPlans.length,
+    authReady: state.authReady,
+    busyAction: state.busyAction,
+    currentPlanId: state.currentPlan?.finishedPlan.id ?? null,
+    currentPlanStatus: state.currentPlan?.status ?? null,
+    draftId: state.draft?.id ?? null,
+    error: state.error,
+    inventorySnapshotId: state.inventorySnapshot?.id ?? null,
+    isRefreshing: state.isRefreshing,
+    presetId: state.preset.id,
+    recommendationCount: state.recommendations.length,
+    reportedRecipeCount: state.reportedRecipeIds.length,
+    selectedRecipeCount: state.selectedRecipes.length,
+    sourceReportCount: state.sourceReportCount,
+    userId: state.user?.id ?? null
+  };
+}
 
 function toggleListItem<T extends string>(items: T[], value: T) {
   return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
@@ -288,6 +347,41 @@ const appSlice = createSlice({
   }
 });
 
+const agentReduxMiddleware: Middleware = (middlewareApi) => (next) => (action) => {
+  const previous = summarizeState((middlewareApi.getState() as { appState: AppStateSlice }).appState);
+  const result = next(action);
+  const nextState = summarizeState((middlewareApi.getState() as { appState: AppStateSlice }).appState);
+  const typedAction = action as { payload?: unknown; type?: string };
+
+  logAgentEvent({
+    actionKey: typedAction.type ?? "unknown",
+    eventName: "redux_dispatch",
+    payload: {
+      next: nextState,
+      payload: summarizeForLog(typedAction.payload),
+      previous
+    },
+    source: "redux",
+    stage: "state",
+    status: "info"
+  });
+
+  if (typedAction.type === appSlice.actions.setError.type && typeof typedAction.payload === "string" && typedAction.payload) {
+    reportRuntimeIssue({
+      issueType: "ui_error_state",
+      message: typedAction.payload,
+      payload: {
+        next: nextState
+      },
+      severity: "error",
+      source: "redux",
+      title: "UI error state updated"
+    });
+  }
+
+  return result;
+};
+
 const appStore = configureStore({
   reducer: {
     appState: appSlice.reducer
@@ -295,7 +389,7 @@ const appStore = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: false
-    })
+    }).concat(agentReduxMiddleware)
 });
 
 type RootState = ReturnType<typeof appStore.getState>;
@@ -324,6 +418,25 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
   const inventoryEditedRef = React.useRef(false);
   const presetDirtyRef = React.useRef(false);
 
+  const applyActionError = React.useCallback(
+    (trace: AgentTraceContext | undefined, errorValue: unknown, fallback: string, issueType: string) => {
+      const message = asErrorMessage(errorValue, fallback);
+      dispatch(appSlice.actions.setError(message));
+      reportRuntimeIssue({
+        error: errorValue,
+        issueType,
+        message,
+        payload: {
+          fallback
+        },
+        source: "ui.action",
+        title: fallback,
+        traceId: trace?.traceId ?? null
+      });
+    },
+    [dispatch]
+  );
+
   const clearError = React.useCallback(() => {
     dispatch(appSlice.actions.clearError());
   }, [dispatch]);
@@ -334,8 +447,17 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     inventoryEditedRef.current = false;
   }, [dispatch]);
 
-  const refresh = React.useCallback(async () => {
+  const refresh = React.useCallback(async (trace?: AgentTraceContext) => {
     if (!user) {
+      logFallbackEvent({
+        eventName: "refresh_without_user",
+        fallback: {
+          reason: "no_user",
+          resetWorkspaceState: true
+        },
+        source: "ui.action",
+        trace
+      });
       resetAppState();
       return;
     }
@@ -344,8 +466,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     dispatch(appSlice.actions.setError(null));
 
     try {
-      const entitlementRow = await ensureUserEntitlement();
-      const latestPreset = await fetchLatestPreset();
+      const activeTrace = trace ?? createTraceContext("app.refresh", "ui.action", { userId: user.id });
+      const entitlementRow = await ensureUserEntitlement(activeTrace);
+      const latestPreset = await fetchLatestPreset(activeTrace);
 
       dispatch(appSlice.actions.setEntitlement(entitlementRow));
 
@@ -354,6 +477,15 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           dispatch(appSlice.actions.setPreset(resetPreset()));
         }
         dispatch(appSlice.actions.clearPlanningData());
+        logFallbackEvent({
+          eventName: "refresh_no_preset",
+          fallback: {
+            clearPlanningData: true,
+            presetReset: !presetDirtyRef.current
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
         return;
       }
 
@@ -362,11 +494,11 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       }
 
       const [draftId, latestInventory] = await Promise.all([
-        ensureActiveDraft(latestPreset.id as string, latestPreset.targetRecipeCount),
-        fetchLatestInventorySnapshot(latestPreset.id)
+        ensureActiveDraft(latestPreset.id as string, latestPreset.targetRecipeCount, activeTrace),
+        fetchLatestInventorySnapshot(latestPreset.id, activeTrace)
       ]);
 
-      const activeDraft = await fetchDraft(draftId);
+      const activeDraft = await fetchDraft(draftId, activeTrace);
       dispatch(appSlice.actions.setDraft(activeDraft));
       dispatch(appSlice.actions.setInventorySnapshot(latestInventory));
 
@@ -381,29 +513,93 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         dispatch(appSlice.actions.setArchivedPlans([]));
         dispatch(appSlice.actions.setSourceReportCount(0));
         dispatch(appSlice.actions.setReportedRecipeIds([]));
+        logFallbackEvent({
+          eventName: "refresh_no_active_draft",
+          fallback: {
+            clearedCollections: true,
+            draftId
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
         return;
       }
 
       const draftRecipes = await fetchDraftRecipes(activeDraft, latestPreset, latestInventory);
       dispatch(appSlice.actions.setSelectedRecipes(draftRecipes));
 
-      const [nextRecommendations, nextCurrentPlan, nextArchivedPlans, nextSourceReportCount] = await Promise.all([
-        fetchRecommendations(activeDraft, latestPreset, latestInventory, draftRecipes),
-        fetchCurrentPlan(latestPreset, latestInventory),
-        fetchArchivedPlans(),
-        fetchSourceReportCount()
+      const [recommendationsResult, currentPlanResult, archivedPlansResult, sourceReportCountResult] = await Promise.allSettled([
+        fetchRecommendations(activeDraft, latestPreset, latestInventory, draftRecipes, activeTrace),
+        fetchCurrentPlan(latestPreset, latestInventory, activeTrace),
+        fetchArchivedPlans(activeTrace),
+        fetchSourceReportCount(activeTrace)
       ]);
 
-      dispatch(appSlice.actions.setRecommendations(nextRecommendations));
-      dispatch(appSlice.actions.setCurrentPlan(nextCurrentPlan));
-      dispatch(appSlice.actions.setArchivedPlans(nextArchivedPlans));
-      dispatch(appSlice.actions.setSourceReportCount(nextSourceReportCount));
+      if (recommendationsResult.status === "fulfilled") {
+        dispatch(appSlice.actions.setRecommendations(recommendationsResult.value));
+      } else {
+        dispatch(appSlice.actions.setRecommendations([]));
+        logFallbackEvent({
+          eventName: "refresh_recommendations_fallback",
+          fallback: {
+            reason: asErrorMessage(recommendationsResult.reason, "recommendations_failed"),
+            value: []
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
+      }
+
+      if (currentPlanResult.status === "fulfilled") {
+        dispatch(appSlice.actions.setCurrentPlan(currentPlanResult.value));
+      } else {
+        dispatch(appSlice.actions.setCurrentPlan(null));
+        logFallbackEvent({
+          eventName: "refresh_current_plan_fallback",
+          fallback: {
+            reason: asErrorMessage(currentPlanResult.reason, "current_plan_failed"),
+            value: null
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
+      }
+
+      if (archivedPlansResult.status === "fulfilled") {
+        dispatch(appSlice.actions.setArchivedPlans(archivedPlansResult.value));
+      } else {
+        dispatch(appSlice.actions.setArchivedPlans([]));
+        logFallbackEvent({
+          eventName: "refresh_archived_plans_fallback",
+          fallback: {
+            reason: asErrorMessage(archivedPlansResult.reason, "archived_plans_failed"),
+            value: []
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
+      }
+
+      if (sourceReportCountResult.status === "fulfilled") {
+        dispatch(appSlice.actions.setSourceReportCount(sourceReportCountResult.value));
+      } else {
+        dispatch(appSlice.actions.setSourceReportCount(0));
+        logFallbackEvent({
+          eventName: "refresh_source_report_count_fallback",
+          fallback: {
+            reason: asErrorMessage(sourceReportCountResult.reason, "source_report_count_failed"),
+            value: 0
+          },
+          source: "ui.action",
+          trace: activeTrace
+        });
+      }
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to refresh ZeroShelf data.")));
+      applyActionError(trace, nextError, "Unable to refresh ZeroShelf data.", "app_refresh_failed");
     } finally {
       dispatch(appSlice.actions.setIsRefreshing(false));
     }
-  }, [dispatch, resetAppState, user]);
+  }, [applyActionError, dispatch, resetAppState, user]);
 
   React.useEffect(() => {
     let active = true;
@@ -417,11 +613,34 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         dispatch(appSlice.actions.setError(sessionError.message));
       }
 
+      logAgentEvent({
+        actionKey: "auth_bootstrap",
+        eventName: "auth_bootstrap_session",
+        payload: {
+          hasSession: Boolean(data.session),
+          userId: data.session?.user?.id ?? null
+        },
+        source: "auth",
+        stage: "bootstrap",
+        status: sessionError ? "failed" : "info"
+      });
+
       dispatch(appSlice.actions.setUser(data.session?.user ?? null));
       dispatch(appSlice.actions.setAuthReady(true));
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      logAgentEvent({
+        actionKey: "auth_state_change",
+        eventName: "auth_state_change",
+        payload: {
+          event,
+          userId: nextSession?.user?.id ?? null
+        },
+        source: "auth",
+        stage: "session",
+        status: "info"
+      });
       dispatch(appSlice.actions.setUser(nextSession?.user ?? null));
       dispatch(appSlice.actions.setAuthReady(true));
     });
@@ -453,247 +672,326 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
   }, [authReady, refresh, resetAppState, user]);
 
   const signInAsGuest = React.useCallback(async () => {
+    const trace = createTraceContext("auth.sign_in_guest", "ui.action");
     dispatch(appSlice.actions.setBusyAction("auth"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      const { error: signInError } = await supabase.auth.signInAnonymously();
-      if (signInError) {
-        throw signInError;
-      }
-    } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to start a guest session.")));
-    } finally {
-      dispatch(appSlice.actions.setBusyAction(null));
-    }
-  }, [dispatch]);
-
-  const signInWithGoogle = React.useCallback(async () => {
-    dispatch(appSlice.actions.setBusyAction("auth"));
-    dispatch(appSlice.actions.setError(null));
-
-    try {
-      const redirectTo = makeRedirectUri({
-        scheme: "zeroshelf"
-      });
-
-      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo,
-          skipBrowserRedirect: true,
-          queryParams: {
-            access_type: "offline",
-            prompt: "consent"
+      await runTraceStep(
+        {
+          eventName: "sign_in_anonymously",
+          source: "auth",
+          stage: "session",
+          trace
+        },
+        async () => {
+          const { error: signInError } = await supabase.auth.signInAnonymously();
+          if (signInError) {
+            throw signInError;
           }
         }
-      });
-
-      if (oauthError) {
-        throw oauthError;
-      }
-
-      if (!data?.url) {
-        throw new Error("Google sign-in URL was not returned.");
-      }
-
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (result.type === "success") {
-        await createSessionFromUrl(result.url);
-      }
+      );
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to sign in with Google.")));
+      applyActionError(trace, nextError, "Unable to start a guest session.", "sign_in_guest_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch]);
+  }, [applyActionError, dispatch]);
+
+  const signInWithGoogle = React.useCallback(async () => {
+    const trace = createTraceContext("auth.sign_in_google", "ui.action");
+    dispatch(appSlice.actions.setBusyAction("auth"));
+    dispatch(appSlice.actions.setError(null));
+
+    try {
+      await runTraceStep(
+        {
+          eventName: "sign_in_google",
+          source: "auth",
+          stage: "oauth",
+          trace
+        },
+        async () => {
+          const redirectTo = makeRedirectUri({
+            scheme: "zeroshelf"
+          });
+
+          const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo,
+              skipBrowserRedirect: true,
+              queryParams: {
+                access_type: "offline",
+                prompt: "consent"
+              }
+            }
+          });
+
+          if (oauthError) {
+            throw oauthError;
+          }
+
+          if (!data?.url) {
+            throw new Error("Google sign-in URL was not returned.");
+          }
+
+          const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+          if (result.type === "success") {
+            await createSessionFromUrl(result.url);
+            return;
+          }
+
+          logFallbackEvent({
+            eventName: "sign_in_google_browser_result",
+            fallback: {
+              resultType: result.type
+            },
+            source: "auth",
+            trace
+          });
+        }
+      );
+    } catch (nextError) {
+      applyActionError(trace, nextError, "Unable to sign in with Google.", "sign_in_google_failed");
+    } finally {
+      dispatch(appSlice.actions.setBusyAction(null));
+    }
+  }, [applyActionError, dispatch]);
 
   const signOut = React.useCallback(async () => {
+    const trace = createTraceContext("auth.sign_out", "ui.action", { userId: user?.id ?? null });
     dispatch(appSlice.actions.setBusyAction("signout"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      const { error: signOutError } = await supabase.auth.signOut();
-      if (signOutError) {
-        throw signOutError;
-      }
+      await runTraceStep(
+        {
+          eventName: "sign_out",
+          source: "auth",
+          stage: "session",
+          trace
+        },
+        async () => {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) {
+            throw signOutError;
+          }
+        }
+      );
       resetAppState();
       dispatch(appSlice.actions.setUser(null));
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to sign out.")));
+      applyActionError(trace, nextError, "Unable to sign out.", "sign_out_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, resetAppState]);
+  }, [applyActionError, dispatch, resetAppState, user?.id]);
 
   const savePresetState = React.useCallback(async () => {
     if (!user) {
       return false;
     }
 
+    const trace = createTraceContext("preset.save", "ui.action", { presetId: preset.id });
     dispatch(appSlice.actions.setBusyAction("preset"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      const result = await savePreset(preset);
+      const result = await savePreset(preset, trace);
       presetDirtyRef.current = false;
       dispatch(appSlice.actions.patchPreset({ id: result.presetId }));
-      await refresh();
+      await refresh(trace);
       return true;
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to save your preset.")));
+      applyActionError(trace, nextError, "Unable to save your preset.", "save_preset_failed");
       return false;
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, preset, refresh, user]);
+  }, [applyActionError, dispatch, preset, refresh, user]);
 
   const saveInventoryState = React.useCallback(async () => {
     if (!user || !preset.id || !inventoryInput.trim()) {
       return;
     }
 
+    const trace = createTraceContext("inventory.parse", "ui.action", {
+      inventoryTextLength: inventoryInput.trim().length,
+      presetId: preset.id
+    });
     dispatch(appSlice.actions.setBusyAction("inventory"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await parseInventory(inventoryInput.trim(), preset.id);
+      await parseInventory(inventoryInput.trim(), preset.id, trace);
       inventoryEditedRef.current = false;
-      await refresh();
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to parse current ingredients.")));
+      applyActionError(trace, nextError, "Unable to parse current ingredients.", "parse_inventory_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, inventoryInput, preset.id, refresh, user]);
+  }, [applyActionError, dispatch, inventoryInput, preset.id, refresh, user]);
 
   const addRecipe = React.useCallback(async (recipeId: string) => {
     if (!draft) {
       return;
     }
 
+    const trace = createTraceContext("draft.add_recipe", "ui.action", {
+      draftId: draft.id,
+      recipeId
+    });
     dispatch(appSlice.actions.setBusyAction(`add:${recipeId}`));
     dispatch(appSlice.actions.setError(null));
 
     try {
       await addRecipeToDraft(draft.id, recipeId, selectedRecipes.length + 1);
-      await refresh();
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to add the recipe.")));
+      applyActionError(trace, nextError, "Unable to add the recipe.", "add_recipe_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, draft, refresh, selectedRecipes.length]);
+  }, [applyActionError, dispatch, draft, refresh, selectedRecipes.length]);
 
   const removeRecipe = React.useCallback(async (recipeId: string) => {
     if (!draft) {
       return;
     }
 
+    const trace = createTraceContext("draft.remove_recipe", "ui.action", {
+      draftId: draft.id,
+      recipeId
+    });
     dispatch(appSlice.actions.setBusyAction(`remove:${recipeId}`));
     dispatch(appSlice.actions.setError(null));
 
     try {
       await removeRecipeFromDraft(draft.id, recipeId);
-      await refresh();
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to remove the recipe.")));
+      applyActionError(trace, nextError, "Unable to remove the recipe.", "remove_recipe_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, draft, refresh]);
+  }, [applyActionError, dispatch, draft, refresh]);
 
   const reportRecipe = React.useCallback(async (recipeId: string) => {
+    const trace = createTraceContext("recipe.report_source", "ui.action", { recipeId });
     dispatch(appSlice.actions.setBusyAction(`report:${recipeId}`));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await reportRecipeSource(recipeId);
+      await reportRecipeSource(recipeId, trace);
       dispatch(appSlice.actions.addReportedRecipeId(recipeId));
       dispatch(appSlice.actions.setSourceReportCount(sourceReportCount + 1));
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to report the recipe source.")));
+      applyActionError(trace, nextError, "Unable to report the recipe source.", "report_recipe_source_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, sourceReportCount]);
+  }, [applyActionError, dispatch, sourceReportCount]);
 
   const completePlanAction = React.useCallback(async () => {
     if (!draft) {
       return "failed" as CompletionResult;
     }
 
+    const trace = createTraceContext("plan.complete", "ui.action", {
+      draftId: draft.id,
+      inventorySnapshotId: inventorySnapshot?.id ?? null
+    });
     dispatch(appSlice.actions.setBusyAction("complete"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await requestPlanCompletion(draft.id, inventorySnapshot?.id ?? null);
-      await refresh();
+      await requestPlanCompletion(draft.id, inventorySnapshot?.id ?? null, trace);
+      await refresh(trace);
       return "completed" as CompletionResult;
     } catch (nextError) {
       const maybeCode = (nextError as Error & { code?: string }).code;
       if (maybeCode === "premium_required" || `${nextError}`.includes("premium_required")) {
+        logFallbackEvent({
+          eventName: "plan_complete_premium_required",
+          fallback: {
+            code: maybeCode ?? "premium_required"
+          },
+          source: "ui.action",
+          trace
+        });
         return "premium_required" as CompletionResult;
       }
 
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to finish the plan.")));
+      applyActionError(trace, nextError, "Unable to finish the plan.", "complete_plan_failed");
       return "failed" as CompletionResult;
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [dispatch, draft, inventorySnapshot?.id, refresh]);
+  }, [applyActionError, dispatch, draft, inventorySnapshot?.id, refresh]);
 
   const startPlanAction = React.useCallback(async () => {
     if (!currentPlan?.finishedPlan.id) {
       return;
     }
 
+    const trace = createTraceContext("plan.start", "ui.action", {
+      planId: currentPlan.finishedPlan.id
+    });
     dispatch(appSlice.actions.setBusyAction("start"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await startPlan(currentPlan.finishedPlan.id);
-      await refresh();
+      await startPlan(currentPlan.finishedPlan.id, trace);
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to start the plan.")));
+      applyActionError(trace, nextError, "Unable to start the plan.", "start_plan_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.finishedPlan.id, dispatch, refresh]);
+  }, [applyActionError, currentPlan?.finishedPlan.id, dispatch, refresh]);
 
   const toggleTaskAction = React.useCallback(async (taskId: string) => {
     const completed = currentPlan?.completedTaskIds.includes(taskId) ?? false;
+    const trace = createTraceContext("plan.toggle_task", "ui.action", {
+      completed,
+      taskId
+    });
 
     dispatch(appSlice.actions.setBusyAction(`task:${taskId}`));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await toggleTask(taskId, !completed);
-      await refresh();
+      await toggleTask(taskId, !completed, trace);
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to update the task.")));
+      applyActionError(trace, nextError, "Unable to update the task.", "toggle_task_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.completedTaskIds, dispatch, refresh]);
+  }, [applyActionError, currentPlan?.completedTaskIds, dispatch, refresh]);
 
   const finishPlanEarlyAction = React.useCallback(async () => {
     if (!currentPlan?.finishedPlan.id) {
       return;
     }
 
+    const trace = createTraceContext("plan.archive", "ui.action", {
+      planId: currentPlan.finishedPlan.id
+    });
     dispatch(appSlice.actions.setBusyAction("archive"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await archivePlan(currentPlan.finishedPlan.id);
-      await refresh();
+      await archivePlan(currentPlan.finishedPlan.id, trace);
+      await refresh(trace);
     } catch (nextError) {
-      dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to archive the active plan.")));
+      applyActionError(trace, nextError, "Unable to archive the active plan.", "archive_plan_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [currentPlan?.finishedPlan.id, dispatch, refresh]);
+  }, [applyActionError, currentPlan?.finishedPlan.id, dispatch, refresh]);
 
   const getRecipeById = React.useCallback(
     async (recipeId: string) => {

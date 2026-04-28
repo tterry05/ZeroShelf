@@ -53,7 +53,7 @@ async function resolveNormalizedIngredientId(
   return null;
 }
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   const { rawText, presetId } = await request.json();
 
   if (!rawText || typeof rawText !== "string") {
@@ -161,4 +161,8 @@ Deno.serve(async (request) => {
       { status: 500 }
     );
   }
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

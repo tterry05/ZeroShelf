@@ -12,6 +12,8 @@ import type {
 } from "@zeroshelf/shared";
 import { normalizeRecipeGoalTags } from "@zeroshelf/shared";
 
+import type { AgentTraceContext } from "@/lib/agent-logger";
+import { runTraceStep } from "@/lib/agent-logger";
 import { defaultPreset } from "@/lib/defaults";
 import { supabase } from "@/lib/supabase";
 
@@ -663,123 +665,189 @@ async function fetchRankedRecommendationRows(
   return asArray<RecommendationRankRow>(data);
 }
 
-export async function ensureUserEntitlement() {
-  const { data, error } = await supabase.rpc("ensure_user_entitlement");
-  throwIfError(error, "Unable to initialize account entitlement");
+export async function ensureUserEntitlement(trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "ensure_user_entitlement",
+      source: "api.rpc",
+      stage: "entitlement",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.rpc("ensure_user_entitlement");
+      throwIfError(error, "Unable to initialize account entitlement");
 
-  const row = data as any;
-  return {
-    ownerId: row.owner_id,
-    plan: row.plan,
-    freeCompletedPlanCount: row.free_completed_plan_count,
-    freeCompletedPlanLimit: row.free_completed_plan_limit,
-    premiumCurrentPeriodEnd: row.premium_current_period_end
-  } satisfies EntitlementState;
+      const row = data as any;
+      return {
+        ownerId: row.owner_id,
+        plan: row.plan,
+        freeCompletedPlanCount: row.free_completed_plan_count,
+        freeCompletedPlanLimit: row.free_completed_plan_limit,
+        premiumCurrentPeriodEnd: row.premium_current_period_end
+      } satisfies EntitlementState;
+    }
+  );
 }
 
-export async function fetchLatestPreset() {
-  const { data, error } = await supabase
-    .schema("planner")
-    .from("presets")
-    .select(
-      `
-      id,
-      name,
-      horizon_days,
-      target_recipe_count,
-      eater_count,
-      appetite_profile,
-      cuisines,
-      dietary_tags,
-      goal_tags,
-      max_prep_minutes,
-      effort_level,
-      preset_baseline_items(item_name),
-      preset_equipment(equipment_name)
-    `
-    )
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+export async function fetchLatestPreset(trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_latest_preset",
+      source: "api.query",
+      stage: "preset",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase
+        .schema("planner")
+        .from("presets")
+        .select(
+          `
+          id,
+          name,
+          horizon_days,
+          target_recipe_count,
+          eater_count,
+          appetite_profile,
+          cuisines,
+          dietary_tags,
+          goal_tags,
+          max_prep_minutes,
+          effort_level,
+          preset_baseline_items(item_name),
+          preset_equipment(equipment_name)
+        `
+        )
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-  throwIfError(error, "Unable to load preset");
-  return data ? mapPresetRow(data) : null;
+      throwIfError(error, "Unable to load preset");
+      return data ? mapPresetRow(data) : null;
+    }
+  );
 }
 
-export async function savePreset(preset: PlannerPresetState) {
-  const { data, error } = await supabase
-    .rpc("upsert_current_preset", {
-      p_preset_id: preset.id,
-      p_name: preset.name,
-      p_horizon_days: preset.horizonDays,
-      p_target_recipe_count: preset.targetRecipeCount,
-      p_eater_count: preset.eaterCount,
-      p_appetite_profile: preset.appetiteProfile,
-      p_cuisines: preset.cuisines,
-      p_dietary_tags: preset.dietaryTags,
-      p_goal_tags: preset.goalTags,
-      p_excluded_tags: [],
-      p_max_prep_minutes: preset.maxPrepMinutes,
-      p_effort_level: inferEffortLevel(preset.effortLabel),
-      p_baseline_items: preset.baselineItems,
-      p_equipment: preset.equipment
-    })
-    .returns<{ preset_id: string; draft_id: string }>()
-    .single();
+export async function savePreset(preset: PlannerPresetState, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "save_preset",
+      payload: {
+        cuisinesCount: preset.cuisines.length,
+        dietaryTagCount: preset.dietaryTags.length,
+        eaterCount: preset.eaterCount,
+        equipmentCount: preset.equipment.length,
+        goalTagCount: preset.goalTags.length,
+        presetId: preset.id,
+        targetRecipeCount: preset.targetRecipeCount
+      },
+      source: "api.rpc",
+      stage: "preset",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase
+        .rpc("upsert_current_preset", {
+          p_preset_id: preset.id,
+          p_name: preset.name,
+          p_horizon_days: preset.horizonDays,
+          p_target_recipe_count: preset.targetRecipeCount,
+          p_eater_count: preset.eaterCount,
+          p_appetite_profile: preset.appetiteProfile,
+          p_cuisines: preset.cuisines,
+          p_dietary_tags: preset.dietaryTags,
+          p_goal_tags: preset.goalTags,
+          p_excluded_tags: [],
+          p_max_prep_minutes: preset.maxPrepMinutes,
+          p_effort_level: inferEffortLevel(preset.effortLabel),
+          p_baseline_items: preset.baselineItems,
+          p_equipment: preset.equipment
+        })
+        .returns<{ preset_id: string; draft_id: string }>()
+        .single();
 
-  throwIfError(error, "Unable to save preset");
-  if (!data) {
-    throw new Error("Unable to save preset");
-  }
+      throwIfError(error, "Unable to save preset");
+      if (!data) {
+        throw new Error("Unable to save preset");
+      }
 
-  const payload = data as { preset_id: string; draft_id: string };
-  return {
-    presetId: payload.preset_id,
-    draftId: payload.draft_id
-  };
+      const payload = data as { preset_id: string; draft_id: string };
+      return {
+        presetId: payload.preset_id,
+        draftId: payload.draft_id
+      };
+    }
+  );
 }
 
-export async function ensureActiveDraft(presetId: string, targetRecipeCount: number) {
-  const { data, error } = await supabase.rpc("ensure_active_draft", {
-    p_preset_id: presetId,
-    p_target_recipe_count: targetRecipeCount
-  });
+export async function ensureActiveDraft(presetId: string, targetRecipeCount: number, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "ensure_active_draft",
+      payload: {
+        presetId,
+        targetRecipeCount
+      },
+      source: "api.rpc",
+      stage: "draft",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.rpc("ensure_active_draft", {
+        p_preset_id: presetId,
+        p_target_recipe_count: targetRecipeCount
+      });
 
-  throwIfError(error, "Unable to initialize active draft");
-  return String(data);
+      throwIfError(error, "Unable to initialize active draft");
+      return String(data);
+    }
+  );
 }
 
-export async function fetchDraft(draftId: string) {
-  const { data: draftRow, error: draftError } = await supabase
-    .schema("planner")
-    .from("plan_drafts")
-    .select("id, status, target_recipe_count, selected_recipe_count")
-    .eq("id", draftId)
-    .maybeSingle();
+export async function fetchDraft(draftId: string, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_draft",
+      payload: {
+        draftId
+      },
+      source: "api.query",
+      stage: "draft",
+      trace
+    },
+    async () => {
+      const { data: draftRow, error: draftError } = await supabase
+        .schema("planner")
+        .from("plan_drafts")
+        .select("id, status, target_recipe_count, selected_recipe_count")
+        .eq("id", draftId)
+        .maybeSingle();
 
-  throwIfError(draftError, "Unable to load active draft");
+      throwIfError(draftError, "Unable to load active draft");
 
-  if (!draftRow) {
-    return null;
-  }
+      if (!draftRow) {
+        return null;
+      }
 
-  const { data: selectedRows, error: selectedError } = await supabase
-    .schema("planner")
-    .from("plan_draft_recipes")
-    .select("recipe_id, selection_order")
-    .eq("draft_id", draftId)
-    .order("selection_order", { ascending: true })
-    .returns<DraftRecipeRow[]>();
+      const { data: selectedRows, error: selectedError } = await supabase
+        .schema("planner")
+        .from("plan_draft_recipes")
+        .select("recipe_id, selection_order")
+        .eq("draft_id", draftId)
+        .order("selection_order", { ascending: true })
+        .returns<DraftRecipeRow[]>();
 
-  throwIfError(selectedError, "Unable to load draft recipes");
+      throwIfError(selectedError, "Unable to load draft recipes");
 
-  return {
-    id: draftRow.id,
-    status: draftRow.status,
-    targetRecipeCount: draftRow.target_recipe_count,
-    selectedRecipeCount: draftRow.selected_recipe_count,
-    selectedRecipeIds: asArray(selectedRows).map((row) => row.recipe_id)
-  } satisfies DraftState;
+      return {
+        id: draftRow.id,
+        status: draftRow.status,
+        targetRecipeCount: draftRow.target_recipe_count,
+        selectedRecipeCount: draftRow.selected_recipe_count,
+        selectedRecipeIds: asArray(selectedRows).map((row) => row.recipe_id)
+      } satisfies DraftState;
+    }
+  );
 }
 
 export async function addRecipeToDraft(draftId: string, recipeId: string, selectionOrder: number) {
@@ -805,62 +873,89 @@ export async function removeRecipeFromDraft(draftId: string, recipeId: string) {
   throwIfError(error, "Unable to remove recipe from draft");
 }
 
-export async function fetchLatestInventorySnapshot(presetId?: string | null) {
-  let query = supabase
-    .schema("planner")
-    .from("inventory_snapshots")
-    .select("id, raw_input_text, parse_status")
-    .eq("parse_status", "completed")
-    .order("created_at", { ascending: false })
-    .limit(1);
+export async function fetchLatestInventorySnapshot(presetId?: string | null, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_latest_inventory_snapshot",
+      payload: {
+        presetId: presetId ?? null
+      },
+      source: "api.query",
+      stage: "inventory",
+      trace
+    },
+    async () => {
+      let query = supabase
+        .schema("planner")
+        .from("inventory_snapshots")
+        .select("id, raw_input_text, parse_status")
+        .eq("parse_status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(1);
 
-  if (presetId) {
-    query = query.eq("preset_id", presetId);
-  }
+      if (presetId) {
+        query = query.eq("preset_id", presetId);
+      }
 
-  const { data: snapshotRow, error: snapshotError } = await query.maybeSingle();
-  throwIfError(snapshotError, "Unable to load inventory snapshot");
+      const { data: snapshotRow, error: snapshotError } = await query.maybeSingle();
+      throwIfError(snapshotError, "Unable to load inventory snapshot");
 
-  if (!snapshotRow) {
-    return null;
-  }
+      if (!snapshotRow) {
+        return null;
+      }
 
-  const { data: itemRows, error: itemsError } = await supabase
-    .schema("planner")
-    .from("inventory_items")
-    .select("normalized_ingredient_id, display_name")
-    .eq("snapshot_id", snapshotRow.id);
+      const { data: itemRows, error: itemsError } = await supabase
+        .schema("planner")
+        .from("inventory_items")
+        .select("normalized_ingredient_id, display_name")
+        .eq("snapshot_id", snapshotRow.id);
 
-  throwIfError(itemsError, "Unable to load inventory items");
+      throwIfError(itemsError, "Unable to load inventory items");
 
-  return {
-    id: snapshotRow.id,
-    rawInputText: snapshotRow.raw_input_text,
-    parseStatus: snapshotRow.parse_status,
-    ingredientIds: asArray<any>(itemRows)
-      .map((row) => row.normalized_ingredient_id as string | null)
-      .filter((value): value is string => Boolean(value)),
-    displayNames: asArray<any>(itemRows).map((row) => row.display_name as string)
-  } satisfies InventorySnapshotState;
+      return {
+        id: snapshotRow.id,
+        rawInputText: snapshotRow.raw_input_text,
+        parseStatus: snapshotRow.parse_status,
+        ingredientIds: asArray<any>(itemRows)
+          .map((row) => row.normalized_ingredient_id as string | null)
+          .filter((value): value is string => Boolean(value)),
+        displayNames: asArray<any>(itemRows).map((row) => row.display_name as string)
+      } satisfies InventorySnapshotState;
+    }
+  );
 }
 
-export async function parseInventory(rawText: string, presetId?: string | null) {
-  const { data, error } = await supabase.functions.invoke("parse-inventory", {
-    body: {
-      rawText,
-      presetId: presetId ?? null
+export async function parseInventory(rawText: string, presetId?: string | null, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "parse_inventory",
+      payload: {
+        presetId: presetId ?? null,
+        rawTextLength: rawText.length
+      },
+      source: "api.function",
+      stage: "inventory",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.functions.invoke("parse-inventory", {
+        body: {
+          rawText,
+          presetId: presetId ?? null
+        }
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      return data as { ok: boolean; snapshotId: string; itemCount: number };
     }
-  });
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (data?.error) {
-    throw new Error(data.error);
-  }
-
-  return data as { ok: boolean; snapshotId: string; itemCount: number };
+  );
 }
 
 export async function fetchDraftRecipes(
@@ -904,60 +999,110 @@ export async function fetchRecommendations(
   draft: DraftState,
   preset: PlannerPresetState,
   inventorySnapshot: InventorySnapshotState | null,
-  _selectedRecipes: Recipe[]
+  _selectedRecipes: Recipe[],
+  trace?: AgentTraceContext
 ) {
-  const selectedRows = await fetchRecipeRowsByIds(draft.selectedRecipeIds);
-  const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
-  const rankedRows = await fetchRankedRecommendationRows(draft, preset, inventorySnapshot, selectedRows);
-  const recipeRows = await fetchRecipeRowsByIds(rankedRows.map((row) => row.recipe_id));
-  const rankLookup = new Map(rankedRows.map((row) => [row.recipe_id, row]));
+  return runTraceStep(
+    {
+      eventName: "fetch_recommendations",
+      payload: {
+        draftId: draft.id,
+        inventorySnapshotId: inventorySnapshot?.id ?? null,
+        selectedRecipeCount: draft.selectedRecipeIds.length
+      },
+      source: "api.composite",
+      stage: "recommendations",
+      trace
+    },
+    async () => {
+      const selectedRows = await fetchRecipeRowsByIds(draft.selectedRecipeIds);
+      const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
+      const rankedRows = await fetchRankedRecommendationRows(draft, preset, inventorySnapshot, selectedRows);
+      const recipeRows = await fetchRecipeRowsByIds(rankedRows.map((row) => row.recipe_id));
+      const rankLookup = new Map(rankedRows.map((row) => [row.recipe_id, row]));
 
-  return recipeRows.map((row) => {
-    const rank = rankLookup.get(row.id);
-    const reasons = rank?.reason_json && rank.reason_json.length > 0
-      ? rank.reason_json
-      : buildReasons({
-          overlapCount: rank?.ingredient_overlap_count ?? 0,
-          inventoryOverlapCount: rank?.inventory_overlap_count ?? 0,
-          newItemsCount: rank?.new_items_count ?? 0,
-          estimatedMealUses: estimateMealUses(row, preset.eaterCount)
+      return recipeRows.map((row) => {
+        const rank = rankLookup.get(row.id);
+        const reasons = rank?.reason_json && rank.reason_json.length > 0
+          ? rank.reason_json
+          : buildReasons({
+              overlapCount: rank?.ingredient_overlap_count ?? 0,
+              inventoryOverlapCount: rank?.inventory_overlap_count ?? 0,
+              newItemsCount: rank?.new_items_count ?? 0,
+              estimatedMealUses: estimateMealUses(row, preset.eaterCount)
+            });
+
+        return mapRecipeRow(row, context, {
+          reasons,
+          newItemsCount: rank?.new_items_count ?? undefined,
+          fitSummary:
+            rank?.fit_summary ??
+            row.summary ??
+            reasons[0]?.body ??
+            "Fits the current recipe draft and keeps the grocery set from drifting into waste-heavy territory."
         });
-
-    return mapRecipeRow(row, context, {
-      reasons,
-      newItemsCount: rank?.new_items_count ?? undefined,
-      fitSummary:
-        rank?.fit_summary ??
-        row.summary ??
-        reasons[0]?.body ??
-        "Fits the current recipe draft and keeps the grocery set from drifting into waste-heavy territory."
-    });
-  });
-}
-
-export async function requestPlanCompletion(draftId: string, inventorySnapshotId?: string | null) {
-  const { data, error } = await supabase.functions.invoke("request-plan-completion", {
-    body: {
-      draftId,
-      inventorySnapshotId: inventorySnapshotId ?? null
+      });
     }
-  });
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (data?.error) {
-    const nextError = new Error(data.error);
-    (nextError as Error & { code?: string }).code = data.code;
-    throw nextError;
-  }
-
-  return data as { ok: boolean; requestId: string; planId: string; reused?: boolean };
+  );
 }
 
-export async function fetchCurrentPlan(preset: PlannerPresetState, inventorySnapshot: InventorySnapshotState | null) {
-  const { data: planRows, error: planError } = await supabase
+export async function requestPlanCompletion(
+  draftId: string,
+  inventorySnapshotId?: string | null,
+  trace?: AgentTraceContext
+) {
+  return runTraceStep(
+    {
+      eventName: "request_plan_completion",
+      payload: {
+        draftId,
+        inventorySnapshotId: inventorySnapshotId ?? null
+      },
+      source: "api.function",
+      stage: "plan_completion",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.functions.invoke("request-plan-completion", {
+        body: {
+          draftId,
+          inventorySnapshotId: inventorySnapshotId ?? null
+        }
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (data?.error) {
+        const nextError = new Error(data.error);
+        (nextError as Error & { code?: string }).code = data.code;
+        throw nextError;
+      }
+
+      return data as { ok: boolean; requestId: string; planId: string; reused?: boolean };
+    }
+  );
+}
+
+export async function fetchCurrentPlan(
+  preset: PlannerPresetState,
+  inventorySnapshot: InventorySnapshotState | null,
+  trace?: AgentTraceContext
+) {
+  return runTraceStep(
+    {
+      eventName: "fetch_current_plan",
+      payload: {
+        inventorySnapshotId: inventorySnapshot?.id ?? null,
+        presetId: preset.id
+      },
+      source: "api.composite",
+      stage: "plan",
+      trace
+    },
+    async () => {
+      const { data: planRows, error: planError } = await supabase
     .schema("planner")
     .from("finished_plans")
     .select(
@@ -981,7 +1126,7 @@ export async function fetchCurrentPlan(preset: PlannerPresetState, inventorySnap
     .limit(5)
     .returns<PlanSummaryRow[]>();
 
-  throwIfError(planError, "Unable to load plan summary");
+      throwIfError(planError, "Unable to load plan summary");
 
   const candidates = asArray(planRows);
   const planRow = candidates.find((row) => row.status === "active") ?? candidates[0];
@@ -1099,65 +1244,115 @@ export async function fetchCurrentPlan(preset: PlannerPresetState, inventorySnap
     note: swap.note
   }));
 
-  return {
-    status: planRow.status,
-    finishedPlan: {
-      id: planRow.id,
-      title: planRow.title,
-      estimatedMealsCovered: planRow.estimated_meals_covered ?? 0,
-      estimatedTotalCost: (groceryList?.estimated_total_cost_cents ?? planRow.estimated_total_cost_cents ?? 0) / 100,
-      marketAccuracyScore: groceryList?.market_accuracy_score ?? 0.94,
-      reuseScore: planRow.reuse_score ?? 0,
-      selectedRecipeIds: selectedRecipes.map((recipe) => recipe.id),
-      systemRecipeIds: systemRecipes.map((recipe) => recipe.id),
-      blocks,
-      leftovers,
-      swapSuggestions,
-      groceryItems: groceryItems.map((item) => ({
-        id: item.id,
-        name: item.display_name,
-        quantity: item.quantity_display,
-        aisle: item.aisle_label ?? "General Grocery",
-        state: item.item_state,
-        note: item.notes ?? undefined,
-        tempZone: item.temp_zone ?? undefined
-      })),
-      tasks
+      return {
+        status: planRow.status,
+        finishedPlan: {
+          id: planRow.id,
+          title: planRow.title,
+          estimatedMealsCovered: planRow.estimated_meals_covered ?? 0,
+          estimatedTotalCost: (groceryList?.estimated_total_cost_cents ?? planRow.estimated_total_cost_cents ?? 0) / 100,
+          marketAccuracyScore: groceryList?.market_accuracy_score ?? 0.94,
+          reuseScore: planRow.reuse_score ?? 0,
+          selectedRecipeIds: selectedRecipes.map((recipe) => recipe.id),
+          systemRecipeIds: systemRecipes.map((recipe) => recipe.id),
+          blocks,
+          leftovers,
+          swapSuggestions,
+          groceryItems: groceryItems.map((item) => ({
+            id: item.id,
+            name: item.display_name,
+            quantity: item.quantity_display,
+            aisle: item.aisle_label ?? "General Grocery",
+            state: item.item_state,
+            note: item.notes ?? undefined,
+            tempZone: item.temp_zone ?? undefined
+          })),
+          tasks
+        },
+        selectedRecipes,
+        systemRecipes,
+        completedTaskIds: asArray(taskRows)
+          .filter((task) => task.status === "completed" || Boolean(task.completed_at))
+          .map((task) => task.id)
+      } satisfies CurrentPlanBundle;
+    }
+  );
+}
+
+export async function startPlan(planId: string, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "start_plan",
+      payload: {
+        planId
+      },
+      source: "api.rpc",
+      stage: "plan",
+      trace
     },
-    selectedRecipes,
-    systemRecipes,
-    completedTaskIds: asArray(taskRows)
-      .filter((task) => task.status === "completed" || Boolean(task.completed_at))
-      .map((task) => task.id)
-  } satisfies CurrentPlanBundle;
+    async () => {
+      const { error } = await supabase.rpc("start_plan", { p_plan_id: planId });
+      throwIfError(error, "Unable to start plan");
+    }
+  );
 }
 
-export async function startPlan(planId: string) {
-  const { error } = await supabase.rpc("start_plan", { p_plan_id: planId });
-  throwIfError(error, "Unable to start plan");
+export async function archivePlan(planId: string, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "archive_plan",
+      payload: {
+        planId
+      },
+      source: "api.rpc",
+      stage: "plan",
+      trace
+    },
+    async () => {
+      const { error } = await supabase.rpc("archive_plan", { p_plan_id: planId });
+      throwIfError(error, "Unable to archive plan");
+    }
+  );
 }
 
-export async function archivePlan(planId: string) {
-  const { error } = await supabase.rpc("archive_plan", { p_plan_id: planId });
-  throwIfError(error, "Unable to archive plan");
+export async function toggleTask(taskId: string, shouldComplete: boolean, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "toggle_task",
+      payload: {
+        shouldComplete,
+        taskId
+      },
+      source: "api.query",
+      stage: "plan_task",
+      trace
+    },
+    async () => {
+      const payload = shouldComplete
+        ? { status: "completed", completed_at: new Date().toISOString() }
+        : { status: "pending", completed_at: null };
+
+      const { error } = await supabase
+        .schema("planner")
+        .from("plan_tasks")
+        .update(payload)
+        .eq("id", taskId);
+
+      throwIfError(error, "Unable to update plan task");
+    }
+  );
 }
 
-export async function toggleTask(taskId: string, shouldComplete: boolean) {
-  const payload = shouldComplete
-    ? { status: "completed", completed_at: new Date().toISOString() }
-    : { status: "pending", completed_at: null };
-
-  const { error } = await supabase
-    .schema("planner")
-    .from("plan_tasks")
-    .update(payload)
-    .eq("id", taskId);
-
-  throwIfError(error, "Unable to update plan task");
-}
-
-export async function fetchArchivedPlans() {
-  const { data: planRows, error: planError } = await supabase
+export async function fetchArchivedPlans(trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_archived_plans",
+      source: "api.query",
+      stage: "plan_archive",
+      trace
+    },
+    async () => {
+      const { data: planRows, error: planError } = await supabase
     .schema("planner")
     .from("finished_plans")
     .select("id, title, archived_at")
@@ -1191,39 +1386,64 @@ export async function fetchArchivedPlans() {
     counts.set(row.plan_id, current);
   }
 
-  return plans.map((plan) => {
-    const taskCount = counts.get(plan.id) ?? { total: 0, completed: 0 };
-    return {
-      id: plan.id,
-      title: plan.title,
-      endedEarly: taskCount.completed < taskCount.total,
-      completedTasks: taskCount.completed,
-      totalTasks: taskCount.total,
-      archivedAtLabel: plan.archived_at ? new Date(plan.archived_at).toLocaleDateString() : "Archived"
-    } satisfies ArchivedPlanSummary;
-  });
+      return plans.map((plan) => {
+        const taskCount = counts.get(plan.id) ?? { total: 0, completed: 0 };
+        return {
+          id: plan.id,
+          title: plan.title,
+          endedEarly: taskCount.completed < taskCount.total,
+          completedTasks: taskCount.completed,
+          totalTasks: taskCount.total,
+          archivedAtLabel: plan.archived_at ? new Date(plan.archived_at).toLocaleDateString() : "Archived"
+        } satisfies ArchivedPlanSummary;
+      });
+    }
+  );
 }
 
-export async function fetchSourceReportCount() {
-  const { data, error } = await supabase.rpc("get_source_report_count");
-  throwIfError(error, "Unable to load source report count");
-  return Number(data ?? 0);
+export async function fetchSourceReportCount(trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_source_report_count",
+      source: "api.rpc",
+      stage: "reporting",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.rpc("get_source_report_count");
+      throwIfError(error, "Unable to load source report count");
+      return Number(data ?? 0);
+    }
+  );
 }
 
-export async function reportRecipeSource(recipeId: string) {
-  const { data, error } = await supabase.functions.invoke("report-recipe-source", {
-    body: { recipeId }
-  });
+export async function reportRecipeSource(recipeId: string, trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "report_recipe_source",
+      payload: {
+        recipeId
+      },
+      source: "api.function",
+      stage: "reporting",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.functions.invoke("report-recipe-source", {
+        body: { recipeId }
+      });
 
-  if (error) {
-    throw new Error(error.message);
-  }
+      if (error) {
+        throw new Error(error.message);
+      }
 
-  if (data?.error) {
-    throw new Error(data.error);
-  }
+      if (data?.error) {
+        throw new Error(data.error);
+      }
 
-  return data;
+      return data;
+    }
+  );
 }
 
 export function clonePreset(preset: PlannerPresetState | null) {
@@ -1263,3 +1483,18 @@ export function toPremiumSummary(entitlement: EntitlementState | null) {
 export function asErrorMessage(error: unknown, fallback: string) {
   return getMessage(error, fallback);
 }
+
+export const __test__ = {
+  asNumber,
+  asString,
+  buildReasons,
+  buildRecommendationContext,
+  estimateMealUses,
+  formatQuantity,
+  getRecipeContentRow,
+  inferEffortLabel,
+  inferEffortLevel,
+  mapPresetRow,
+  mapRecipeRow,
+  parseInstructionSteps
+};

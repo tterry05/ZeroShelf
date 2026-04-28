@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
+import { drainEmbeddingQueue } from "./_shared/embedding-queue.mjs";
 import { buildNormalizationInputFromSnapshot, deriveHostedContentStatus, extractHostedRecipeSnapshot, fetchSourcePage } from "./_shared/recipe-scrape.mjs";
 import { getProjectRoot, parseCliArgs, requireEnv, resolveEnv } from "./_shared/env.mjs";
 
@@ -131,6 +132,10 @@ const DRY_RUN = Boolean(FLAGS["dry-run"]);
 const SKIP_AI = Boolean(FLAGS["skip-ai"]);
 const SKIP_EMBEDDINGS = Boolean(FLAGS["skip-embeddings"]);
 const SKIP_SCRAPE = Boolean(FLAGS["skip-scrape"]);
+const DRAIN_EMBEDDINGS = !SKIP_EMBEDDINGS && !Boolean(FLAGS["no-drain-embeddings"]);
+const EMBEDDING_DRAIN_MAX_RUNS = Math.max(1, Number(FLAGS["embedding-drain-max-runs"] ?? 120));
+const EMBEDDING_DRAIN_MAX_JOBS = Math.max(1, Number(FLAGS["embedding-drain-max-jobs"] ?? 12));
+const EMBEDDING_DRAIN_SLEEP_MS = Math.max(0, Number(FLAGS["embedding-drain-sleep-ms"] ?? 400));
 const USER_AGENT = String(FLAGS["user-agent"] ?? resolveEnv("ZERO_SHELF_IMPORT_USER_AGENT") ?? "").trim() || undefined;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -1011,10 +1016,6 @@ async function processRecipe(recipe, runId, ingredientCache) {
   await upsertRecipeContent(recipeResult.id, normalizedRecipe);
   await replaceRecipeIngredients(recipeResult.id, ingredientPairs, ingredientCache);
 
-  if (!SKIP_EMBEDDINGS) {
-    await callInternalFunction("recipe-embedding", { recipe_id: recipeResult.id });
-  }
-
   await logImportItem(runId, {
     run_id: runId,
     external_recipe_id: cleanText(recipe.slug || recipe.url),
@@ -1046,6 +1047,7 @@ async function main() {
     concurrency: CONCURRENCY,
     skip_ai: SKIP_AI,
     skip_embeddings: SKIP_EMBEDDINGS,
+    drain_embeddings: DRAIN_EMBEDDINGS,
     skip_scrape: SKIP_SCRAPE,
     dry_run: DRY_RUN
   };
@@ -1117,6 +1119,20 @@ async function main() {
 
   if (!DRY_RUN) {
     await finalizeImportRun(runId, stats.failed > 0 ? "failed" : "completed", stats);
+  }
+
+  if (!DRY_RUN && DRAIN_EMBEDDINGS) {
+    const drainSummary = await drainEmbeddingQueue({
+      callInternalFunction,
+      log,
+      maxRuns: EMBEDDING_DRAIN_MAX_RUNS,
+      maxJobsPerRun: EMBEDDING_DRAIN_MAX_JOBS,
+      sleepMs: EMBEDDING_DRAIN_SLEEP_MS
+    });
+
+    log(
+      `Embedding drain summary: runs=${drainSummary.runCount}, processed=${drainSummary.totalProcessed}, failed=${drainSummary.totalFailed}, rate_limited=${Boolean(drainSummary.lastResult?.rateLimited)}`
+    );
   }
 
   log(`Done. Stats: ${JSON.stringify(stats)}`);

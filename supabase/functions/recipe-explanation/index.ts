@@ -6,7 +6,7 @@ import {
 } from "../_shared/prompts.ts";
 import { compatibilityExplanationSchema, leftoverTipSchema } from "../_shared/schemas.ts";
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   try {
     requireServiceRoleInvocation(request);
   } catch (error) {
@@ -44,4 +44,8 @@ Deno.serve(async (request) => {
   }
 
   return Response.json({ error: "Unsupported mode" }, { status: 400 });
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

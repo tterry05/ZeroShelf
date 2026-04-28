@@ -450,9 +450,28 @@ Reporting broken sources is implemented, but there is not yet a full automated r
 - disabling affected recipes
 - replacing broken catalog entries
 
-The report and queue records exist. The admin / automation loop still needs to be built.
+The report records exist. The admin / remediation loop still needs to be built.
 
-### 7. Improve Test Coverage
+### 7. Recipe Embedding Queue Is Now Real, But It Still Needs Live Operations Setup
+
+The embedding path is now queue-based instead of trigger-to-Gemini direct:
+
+- recipe writes enqueue rows into `ops.recipe_embedding_jobs`
+- `process-embedding-queue` drains the queue
+- quota windows in Postgres enforce:
+  - `1000` requests per day
+  - `100` requests per minute
+  - `30000` tokens per minute
+- imports can optionally drain the queue immediately, but they stop cleanly when the quota is full
+
+What still needs to happen per environment:
+
+- deploy the `process-embedding-queue` function
+- set the queue worker URL and service token
+- schedule `ops.schedule_recipe_embedding_queue_worker('* * * * *')`
+- monitor queue depth during larger catalog imports
+
+### 8. Improve Test Coverage
 
 Still needed:
 
@@ -462,7 +481,7 @@ Still needed:
 - real completion-path fixtures
 - regression coverage for grocery generation and leftovers
 
-### 8. Decide How Far To Push Determinism
+### 9. Decide How Far To Push Determinism
 
 Current completion is Gemini-assisted with hard output constraints.
 

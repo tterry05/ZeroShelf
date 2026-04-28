@@ -1,0 +1,318 @@
+import * as Crypto from "expo-crypto";
+import { Platform } from "react-native";
+
+import { supabase } from "@/lib/supabase";
+
+type AgentLogStatus = "started" | "succeeded" | "failed" | "fallback" | "info";
+type IssueSeverity = "warning" | "error" | "fatal";
+
+export type AgentTraceContext = {
+  action: string;
+  rootSpanId: string;
+  source: string;
+  traceId: string;
+};
+
+type AgentLogEvent = {
+  actionKey?: string | null;
+  error?: unknown;
+  eventName: string;
+  fallback?: unknown;
+  payload?: unknown;
+  parentSpanId?: string | null;
+  screenPath?: string | null;
+  source: string;
+  spanId?: string;
+  stage?: string;
+  status: AgentLogStatus;
+  traceId?: string;
+};
+
+type RuntimeIssueEvent = {
+  error?: unknown;
+  issueType: string;
+  message: string;
+  payload?: unknown;
+  screenPath?: string | null;
+  severity?: IssueSeverity;
+  source: string;
+  title: string;
+  traceId?: string | null;
+};
+
+const appSessionId = Crypto.randomUUID();
+let currentScreenPath = "unknown";
+let logChain = Promise.resolve();
+
+function nextId() {
+  return Crypto.randomUUID();
+}
+
+function sanitizeValue(value: unknown, depth = 0): unknown {
+  if (value == null || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    return value.length > 500 ? `${value.slice(0, 497)}...` : value;
+  }
+
+  if (value instanceof Error) {
+    return serializeError(value);
+  }
+
+  if (Array.isArray(value)) {
+    if (depth >= 2) {
+      return { kind: "array", length: value.length };
+    }
+
+    return value.slice(0, 20).map((item) => sanitizeValue(item, depth + 1));
+  }
+
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record);
+
+    if (depth >= 2) {
+      return { kind: "object", keys: keys.slice(0, 20) };
+    }
+
+    return Object.fromEntries(
+      keys.slice(0, 30).map((key) => [key, sanitizeValue(record[key], depth + 1)])
+    );
+  }
+
+  return String(value);
+}
+
+function serializeError(error: unknown) {
+  if (error instanceof Error) {
+    const nextError = error as Error & { cause?: unknown; code?: string };
+    return {
+      code: typeof nextError.code === "string" ? nextError.code : null,
+      message: nextError.message,
+      name: nextError.name,
+      stack: nextError.stack ?? null,
+      cause: sanitizeValue(nextError.cause)
+    };
+  }
+
+  if (typeof error === "string") {
+    return {
+      code: null,
+      message: error,
+      name: "Error",
+      stack: null,
+      cause: null
+    };
+  }
+
+  return {
+    code: null,
+    message: "Unknown error",
+    name: "UnknownError",
+    stack: null,
+    cause: sanitizeValue(error)
+  };
+}
+
+function enqueue(task: () => Promise<void>) {
+  logChain = logChain.catch(() => undefined).then(task);
+}
+
+export function createTraceContext(action: string, source: string, payload?: unknown): AgentTraceContext {
+  const trace = {
+    action,
+    rootSpanId: nextId(),
+    source,
+    traceId: nextId()
+  } satisfies AgentTraceContext;
+
+  void logAgentEvent({
+    actionKey: action,
+    eventName: action,
+    payload,
+    source,
+    spanId: trace.rootSpanId,
+    stage: "action",
+    status: "started",
+    traceId: trace.traceId
+  });
+
+  return trace;
+}
+
+export function markScreen(path: string) {
+  currentScreenPath = path || "unknown";
+  void logAgentEvent({
+    actionKey: "screen_view",
+    eventName: "screen_view",
+    payload: {
+      path: currentScreenPath
+    },
+    source: "navigation",
+    stage: "navigation",
+    status: "info"
+  });
+}
+
+export function logAgentEvent(event: AgentLogEvent) {
+  const traceId = event.traceId ?? nextId();
+  const spanId = event.spanId ?? nextId();
+
+  enqueue(async () => {
+    const { error } = await supabase.rpc("ingest_agent_log", {
+      p_action_key: event.actionKey ?? null,
+      p_error: event.error ? sanitizeValue(serializeError(event.error)) : null,
+      p_event_name: event.eventName,
+      p_fallback: event.fallback ? sanitizeValue(event.fallback) : null,
+      p_parent_span_id: event.parentSpanId ?? null,
+      p_payload: sanitizeValue({
+        platform: Platform.OS,
+        ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
+      }),
+      p_screen_path: event.screenPath ?? currentScreenPath,
+      p_session_id: appSessionId,
+      p_source: event.source,
+      p_span_id: spanId,
+      p_stage: event.stage ?? "runtime",
+      p_status: event.status,
+      p_trace_id: traceId
+    });
+
+    if (error) {
+      console.warn("agent_log_failed", error.message);
+    }
+  });
+
+  return {
+    spanId,
+    traceId
+  };
+}
+
+export function reportRuntimeIssue(event: RuntimeIssueEvent) {
+  enqueue(async () => {
+    const { error } = await supabase.rpc("report_runtime_issue", {
+      p_error: event.error ? sanitizeValue(serializeError(event.error)) : null,
+      p_issue_type: event.issueType,
+      p_message: event.message,
+      p_payload: sanitizeValue({
+        platform: Platform.OS,
+        ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
+      }),
+      p_screen_path: event.screenPath ?? currentScreenPath,
+      p_session_id: appSessionId,
+      p_severity: event.severity ?? "error",
+      p_source: event.source,
+      p_title: event.title,
+      p_trace_id: event.traceId ?? null
+    });
+
+    if (error) {
+      console.warn("runtime_issue_report_failed", error.message);
+    }
+  });
+}
+
+export async function runTraceStep<T>(
+  options: {
+    actionKey?: string;
+    eventName: string;
+    payload?: unknown;
+    reportOnFailure?: boolean;
+    source: string;
+    stage?: string;
+    trace?: AgentTraceContext;
+  },
+  operation: () => Promise<T>
+) {
+  const trace =
+    options.trace ??
+    ({
+      action: options.actionKey ?? options.eventName,
+      rootSpanId: nextId(),
+      source: options.source,
+      traceId: nextId()
+    } satisfies AgentTraceContext);
+
+  const { spanId } = logAgentEvent({
+    actionKey: options.actionKey ?? trace.action,
+    eventName: options.eventName,
+    parentSpanId: options.trace ? options.trace.rootSpanId : null,
+    payload: options.payload,
+    source: options.source,
+    stage: options.stage ?? "runtime",
+    status: "started",
+    traceId: trace.traceId
+  });
+
+  try {
+    const result = await operation();
+    logAgentEvent({
+      actionKey: options.actionKey ?? trace.action,
+      eventName: options.eventName,
+      parentSpanId: options.trace ? options.trace.rootSpanId : null,
+      payload: options.payload,
+      source: options.source,
+      spanId,
+      stage: options.stage ?? "runtime",
+      status: "succeeded",
+      traceId: trace.traceId
+    });
+    return result;
+  } catch (error) {
+    logAgentEvent({
+      actionKey: options.actionKey ?? trace.action,
+      error,
+      eventName: options.eventName,
+      parentSpanId: options.trace ? options.trace.rootSpanId : null,
+      payload: options.payload,
+      source: options.source,
+      spanId,
+      stage: options.stage ?? "runtime",
+      status: "failed",
+      traceId: trace.traceId
+    });
+
+    if (options.reportOnFailure ?? true) {
+      reportRuntimeIssue({
+        error,
+        issueType: options.eventName,
+        message: error instanceof Error ? error.message : "Runtime step failed",
+        payload: options.payload,
+        source: options.source,
+        title: `${options.eventName} failed`,
+        traceId: trace.traceId
+      });
+    }
+
+    throw error;
+  }
+}
+
+export function logFallbackEvent(params: {
+  actionKey?: string;
+  eventName: string;
+  fallback: unknown;
+  payload?: unknown;
+  source: string;
+  trace?: AgentTraceContext;
+}) {
+  logAgentEvent({
+    actionKey: params.actionKey ?? params.trace?.action ?? params.eventName,
+    eventName: params.eventName,
+    fallback: params.fallback,
+    parentSpanId: params.trace?.rootSpanId ?? null,
+    payload: params.payload,
+    source: params.source,
+    stage: "fallback",
+    status: "fallback",
+    traceId: params.trace?.traceId
+  });
+}
+
+export const __test__ = {
+  sanitizeValue,
+  serializeError
+};

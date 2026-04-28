@@ -21,7 +21,7 @@ function hasVerifiedServiceRoleJwt(request: Request) {
   }
 }
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   try {
     await requireUserId(request);
   } catch (error) {
@@ -92,4 +92,8 @@ Deno.serve(async (request) => {
     taskType: "RETRIEVAL_QUERY"
   });
   return Response.json({ embedding });
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

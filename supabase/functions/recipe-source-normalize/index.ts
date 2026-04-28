@@ -3,7 +3,7 @@ import { callGeminiJson, getBackgroundModel } from "../_shared/gemini.ts";
 import { sourceNormalizationPrompt } from "../_shared/prompts.ts";
 import { sourceNormalizationSchema } from "../_shared/schemas.ts";
 
-Deno.serve(async (request) => {
+export async function handler(request: Request) {
   try {
     requireServiceRoleInvocation(request);
   } catch (error) {
@@ -31,4 +31,8 @@ Deno.serve(async (request) => {
   });
 
   return Response.json(payload);
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}
