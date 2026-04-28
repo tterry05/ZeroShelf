@@ -2,25 +2,47 @@
 
 This is the plan for getting ZeroShelf from the current seeded demo catalog to a real recipe base that supports the existing UX.
 
+Current note:
+
+- the original TheMealDB-first plan is now legacy
+- the current preferred path is `Punchfork for rated discovery + publisher-page scrape for hosted snapshots`
+
 ## Source decision
 
 ### Recommended first source
 
-Use **TheMealDB** for the first import pass.
+Use **Punchfork** for the first import pass, then scrape the linked publisher page for hosted content.
 
 Why:
 
-- simple API
-- storable data
-- includes recipe title, image, category, area, ingredients, measures, and optional source URL
-- low integration cost for the first catalog bootstrap
+- explicit recipe quality via the `rating` field
+- `top` and `trending` sort modes
+- canonical publisher URLs and attribution rules
+- broader, more useful modern recipe coverage for `high-protein`, `meal-prep`, and `family-friendly` discovery
+- clean handoff into a hosted snapshot system when the source page exposes `schema.org/Recipe` markup
 
 Known limits:
 
-- the public catalog is small
-- many recipes are not optimized for meal prep or macro-oriented browsing
-- some recipes may not have a usable external source URL
-- public app-store release requires a supporter key, not just the test key
+- Punchfork itself does not provide full cooking directions
+- hosted instructions depend on source-page structured markup quality
+- some publishers will still need fallback link-out behavior
+- this path needs a real Punchfork API key, not a public demo key
+
+### Legacy fallback source
+
+Use **TheMealDB** only as a fallback importer now.
+
+Why it still matters:
+
+- it is cheap to test with
+- it is easy to store
+- it still helps during low-risk bootstrap or importer debugging
+
+Why it is no longer preferred:
+
+- it has no meaningful quality/rating signal
+- the catalog is smaller and more uneven
+- it is weaker for the exact “users will actually want to cook this” problem
 
 ### Why not use Edamam as the base mirrored catalog
 

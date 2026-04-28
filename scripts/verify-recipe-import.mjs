@@ -7,6 +7,7 @@ const SUPABASE_URL = requireEnv("SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
 const SAMPLE_SIZE = Math.max(1, Number(FLAGS.sample ?? 3));
 const RUN_ID = FLAGS["run-id"] ? String(FLAGS["run-id"]).trim() : null;
+const SOURCE_KEY = FLAGS["source-key"] ? String(FLAGS["source-key"]).trim() : "punchfork";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: {
@@ -55,7 +56,7 @@ async function resolveRunId() {
     .schema("ops")
     .from("recipe_import_runs")
     .select("id")
-    .eq("source_key", "themealdb")
+    .eq("source_key", SOURCE_KEY)
     .order("started_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -64,7 +65,7 @@ async function resolveRunId() {
     throw new Error(error.message);
   }
 
-  assert(data?.id, "No TheMealDB import run found");
+  assert(data?.id, `No ${SOURCE_KEY} import run found`);
   return data.id;
 }
 
@@ -96,8 +97,14 @@ async function main() {
       source_area,
       dish_type_tags,
       goal_tags,
+      quality_score,
+      hosted_content_status,
       embedding,
       ingredient_embedding,
+      recipe_contents(
+        content_status,
+        instruction_steps
+      ),
       recipe_ingredients(
         normalized_ingredient_id,
         raw_text,
@@ -122,12 +129,21 @@ async function main() {
   const withArea = recipeRows.filter((row) => row.source_area).length;
   const withDishTags = recipeRows.filter((row) => Array.isArray(row.dish_type_tags) && row.dish_type_tags.length > 0).length;
   const withGoalTags = recipeRows.filter((row) => Array.isArray(row.goal_tags) && row.goal_tags.length > 0).length;
+  const withQualityScore = recipeRows.filter((row) => typeof row.quality_score === "number").length;
+  const withHostedSnapshot = recipeRows.filter((row) => row.hosted_content_status === "hosted_snapshot").length;
+  const withInstructions = recipeRows.filter((row) => {
+    const content = Array.isArray(row.recipe_contents) ? row.recipe_contents[0] : row.recipe_contents;
+    return Array.isArray(content?.instruction_steps) && content.instruction_steps.length > 0;
+  }).length;
 
   console.log(`[verify] recipes imported: ${recipeRows.length}`);
   console.log(`[verify] source_category coverage: ${withCategory}/${recipeRows.length}`);
   console.log(`[verify] source_area coverage: ${withArea}/${recipeRows.length}`);
   console.log(`[verify] dish_type_tags coverage: ${withDishTags}/${recipeRows.length}`);
   console.log(`[verify] goal_tags coverage: ${withGoalTags}/${recipeRows.length}`);
+  console.log(`[verify] quality_score coverage: ${withQualityScore}/${recipeRows.length}`);
+  console.log(`[verify] hosted snapshot coverage: ${withHostedSnapshot}/${recipeRows.length}`);
+  console.log(`[verify] hosted instructions coverage: ${withInstructions}/${recipeRows.length}`);
 
   const sampleRecipes = recipeRows
     .filter((row) => Array.isArray(row.recipe_ingredients) && row.recipe_ingredients.length >= 3)

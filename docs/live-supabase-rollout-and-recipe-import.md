@@ -1,5 +1,11 @@
 # ZeroShelf Live Supabase Rollout And Recipe Import
 
+Current note:
+
+- this document still contains the older TheMealDB-first rollout details
+- the current rated-source import path is documented in [recipe-import-runbook.md](/C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/recipe-import-runbook.md)
+- use the Punchfork + hosted snapshot flow unless you are intentionally testing the legacy importer
+
 ## Current live state
 
 The linked Supabase project is:

@@ -8,6 +8,7 @@
   "scripts": {
     "db:push": "supabase db push",
     "deploy:functions": "supabase functions deploy parse-inventory query-embedding recipe-embedding recipe-explanation recipe-source-normalize report-recipe-source request-plan-completion",
+    "import:punchfork": "node scripts/import-punchfork.mjs",
     "import:themealdb": "node scripts/import-themealdb.mjs",
     "import:verify": "node scripts/verify-recipe-import.mjs",
     "lint": "eslint app/mobile packages/shared --ext .ts,.tsx,.js",

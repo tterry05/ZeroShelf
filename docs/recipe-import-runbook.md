@@ -1,25 +1,46 @@
 # Recipe Import Runbook
 
-This is the shortest path to load a real recipe catalog into ZeroShelf.
+This is the current import path for ZeroShelf.
 
-The importer is already implemented. Your job is just:
+The primary source is now **Punchfork** for quality discovery, followed by a **publisher-page scrape** to build hosted recipe snapshots inside ZeroShelf.
 
-1. set the needed keys
-2. run a small controlled import
-3. verify the imported recipes
-4. expand to a larger batch
+## Why this is the primary path
+
+Punchfork gives us the missing quality layer:
+
+- a `rating` field on a `1-100` scale
+- `top` and `trending` sort modes
+- publisher attribution and canonical source URLs
+- cleaner recipe discovery than TheMealDB
+
+The publisher scrape gives us the missing product layer:
+
+- hosted ingredient lists
+- hosted step-by-step instructions when `schema.org/Recipe` markup is present
+- source-page aggregate rating and review count when available
+- a ZeroShelf recipe page that does not force an immediate link-out
 
 ## What the importer does
 
-`npm run import:themealdb` now does all of this:
+`npm run import:punchfork` now does all of this:
 
-- pulls recipes from TheMealDB
-- filters out breakfast and dessert by default
-- builds a normalized ZeroShelf recipe object
-- uses the deployed `recipe-source-normalize` Edge Function for Gemini-based tagging and metadata shaping
+- queries Punchfork with curated discovery intents like `high protein chicken dinner`, `meal prep chicken bowls`, and `budget dinner`
+- keeps only recipes above the configured quality threshold
+- fetches the original publisher page
+- extracts `schema.org/Recipe` JSON-LD when present
+- builds a hosted snapshot:
+  - summary
+  - ingredient list
+  - instructions
+  - yield
+  - time
+  - author
+  - source-page rating
+- runs the deployed `recipe-source-normalize` Edge Function for tag shaping
 - upserts:
   - `catalog.recipe_sources`
   - `catalog.recipes`
+  - `catalog.recipe_contents`
   - `catalog.recipe_ingredients`
   - `catalog.normalized_ingredients`
 - calls the deployed `recipe-embedding` function so both:
@@ -38,15 +59,20 @@ Put these in your local `.env`:
 ```env
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-THEMEALDB_API_KEY=1
+PUNCHFORK_API_KEY=your-punchfork-api-key
+```
+
+Optional:
+
+```env
+ZERO_SHELF_IMPORT_USER_AGENT=ZeroShelfImportBot/1.0 (+https://zeroshelf.app/imports)
 ```
 
 Notes:
 
-- `THEMEALDB_API_KEY=1` is valid for development and educational use.
-- For a broader production import, use your TheMealDB supporter key.
 - Gemini is not called from the local script directly.
-- The importer relies on the deployed Supabase Edge Functions, so your Supabase project must already have the Gemini secrets set.
+- The importer relies on deployed Supabase Edge Functions, so your Supabase project must already have the Gemini secrets set.
+- Punchfork is the quality/discovery feed. The hosted recipe page still depends on what the original publisher exposes in structured markup.
 
 ## First-time setup
 
@@ -59,6 +85,7 @@ npm run db:push -- --include-all --yes
 
 The DB push is important because the importer uses:
 
+- `catalog.recipe_contents`
 - `ops.recipe_import_runs`
 - `ops.recipe_import_run_items`
 
@@ -67,71 +94,67 @@ The DB push is important because the importer uses:
 Do a small, real batch first:
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 10
+npm run import:punchfork -- --limit 12 --per-query-limit 6 --min-rating 82
 ```
 
 That gives you:
 
-- a narrow set
-- useful high-protein dinner candidates
-- fast feedback if something about the normalization or embedding flow needs tuning
+- a strict quality bar
+- a manageable batch for UI review
+- early visibility into how much hosted content the scrape is actually finding
 
 ## Dry run
 
-If you want to validate source fetching and mapping without writing anything:
+If you want to validate the rated-source query path and scrape path without writing anything:
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 5 --dry-run --skip-ai
+npm run import:punchfork -- --limit 6 --per-query-limit 4 --dry-run --skip-ai
 ```
 
 This does not write to Supabase.
 
 ## Useful flags
 
-### Import one category
+### Import one custom query
 
 ```bash
-npm run import:themealdb -- --category Seafood --limit 20
+npm run import:punchfork -- --query "high protein salmon dinner" --limit 10
 ```
 
-### Import one area
+### Raise or lower the quality bar
 
 ```bash
-npm run import:themealdb -- --area Canadian --limit 20
+npm run import:punchfork -- --min-rating 85
 ```
 
-### Import with more parallelism
+### Keep the scrape off for a quick source-only pass
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 25 --concurrency 3
+npm run import:punchfork -- --skip-scrape
 ```
+
+Only use this if you are debugging Punchfork ingestion. The hosted recipe page quality will be weaker.
 
 ### Skip Gemini normalization
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 10 --skip-ai
+npm run import:punchfork -- --limit 10 --skip-ai
 ```
 
-Only use this if Gemini is temporarily unavailable. The import still works, but category and tag quality will be weaker.
+Only use this if Gemini is temporarily unavailable. The import still works, but browse tags will be weaker.
 
 ### Skip embedding backfill
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 10 --skip-embeddings
+npm run import:punchfork -- --limit 10 --skip-embeddings
 ```
 
 Only use this if you want to import first and backfill later.
 
-### Include breakfast
+### Reduce rate pressure on source sites
 
 ```bash
-npm run import:themealdb -- --category Breakfast --include-breakfast
-```
-
-### Include desserts
-
-```bash
-npm run import:themealdb -- --category Dessert --include-desserts
+npm run import:punchfork -- --concurrency 1
 ```
 
 ## Verification
@@ -139,13 +162,13 @@ npm run import:themealdb -- --category Dessert --include-desserts
 After a real import run:
 
 ```bash
-npm run import:verify
+npm run import:verify -- --source-key punchfork
 ```
 
 Or target a specific run:
 
 ```bash
-npm run import:verify -- --run-id YOUR_RUN_ID
+npm run import:verify -- --source-key punchfork --run-id YOUR_RUN_ID
 ```
 
 What the verifier checks:
@@ -155,42 +178,42 @@ What the verifier checks:
 - `ingredient_embedding` is populated
 - source category / area coverage
 - dish-type and goal-tag coverage
+- quality score coverage
+- hosted snapshot coverage
+- hosted instruction coverage
 - compatibility ranking returns ingredient-overlap recommendations from the imported set
 
 ## What success looks like
 
 For a good import run:
 
-- imported recipes show source image, source name, source URL, source category, and source area
-- recipes have ingredient rows in the app
+- recipe cards show a quality signal
+- recipe detail pages can show hosted instructions for a meaningful share of imports
+- recipes still have original publisher attribution and external fallback links
 - imported recipes appear in planner recommendations
-- `npm run import:verify` passes
+- `npm run import:verify -- --source-key punchfork` passes
 
-## Recommended rollout order
+## What to review manually after import
 
-1. `Chicken`, `Beef`, `Seafood`, `Vegetarian`
-2. selected areas that give variety
-3. broader batch once recommendation quality looks right
-
-Do not start with the whole catalog unless the small batch looks clean in the app.
+1. Open planner recommendations and confirm the cards feel like real meals people would actually pick.
+2. Open several recipe detail pages and check:
+   - `Recipe Quality`
+   - hosted vs fallback state
+   - publisher attribution
+   - instruction readability
+3. Confirm `high-protein`, `meal-prep`, `budget`, and other goal tags actually match the recipe.
+4. Report any broken publisher pages from the app and make sure the source-reporting flow still works.
 
 ## Current limitations
 
-The importer does not create real retailer SKU data.
-
-That means:
-
-- recipe browsing
-- recipe detail
-- embeddings
-- compatibility ranking
-- plan completion
-
-all work after import, but package-fit and grocery precision improve further once you add better SKU coverage.
+- Hosted instructions depend on source-page structured markup quality.
+- Some publishers expose ingredients clearly but weak or incomplete instructions.
+- We still need a publisher-review policy before doing very large imports.
+- TheMealDB importer still exists, but it is now a fallback path, not the recommended source.
 
 ## Main commands
 
 ```bash
-npm run import:themealdb -- --category Chicken --limit 10
-npm run import:verify
+npm run import:punchfork -- --limit 12 --per-query-limit 6 --min-rating 82
+npm run import:verify -- --source-key punchfork
 ```
