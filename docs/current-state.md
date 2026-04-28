@@ -189,7 +189,8 @@ Implemented:
 Current premium model in code:
 
 - no full billing provider integration yet
-- the app currently supports opening an external checkout URL
+- the app now assumes RevenueCat is the eventual billing path
+- the native RevenueCat purchase flow still needs SDK wiring
 
 ## Backend Architecture Right Now
 
@@ -341,7 +342,7 @@ Not fully proven end-to-end yet:
 - live OAuth redirect configuration
 - live pantry parsing against production Gemini credentials
 - live plan completion against a populated production recipe catalog
-- live premium checkout flow
+- live RevenueCat purchase flow
 
 So the code path is real, but full production verification still depends on wiring it to a real Supabase project and real environment variables.
 
@@ -393,12 +394,12 @@ Still needed:
 
 The paywall screen exists, but a full billing flow still needs:
 
-- real checkout provider
+- RevenueCat SDK integration in the Expo app
 - success / cancel flow
 - webhook or secure backend entitlement update
 - reliable premium state sync back into `billing.user_entitlements`
 
-Right now, the UI can open a checkout URL, but premium activation is not yet a full production billing system.
+Right now, the UI reflects RevenueCat configuration state, but premium activation is not yet a full production billing system.
 
 ### 6. Add Real Source Health Processing
 

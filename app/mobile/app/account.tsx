@@ -7,7 +7,7 @@ import { theme } from "@/lib/theme";
 import { useAppState, useUserLabel } from "@/state/app-state";
 
 export default function AccountRoute() {
-  const { archivedPlans, error, freePlanUsed, isBusy, premium, premiumCheckoutUrl, preset, signOut, sourceReportCount } =
+  const { archivedPlans, error, freePlanUsed, isBusy, premium, revenueCatConfigured, preset, signOut, sourceReportCount } =
     useAppState();
   const userLabel = useUserLabel();
 
@@ -27,7 +27,11 @@ export default function AccountRoute() {
           {userLabel}
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
-          {premium ? "Premium unlocked for pantry-aware planning." : "Local session with one free completed plan."}
+          {premium
+            ? "Premium unlocked for pantry-aware planning."
+            : revenueCatConfigured
+              ? "RevenueCat is configured for native billing, but the purchase flow still needs SDK wiring."
+              : "Local session with one free completed plan."}
         </Text>
         <PrimaryButton
           label={premium ? "Premium Active" : "Upgrade To Premium"}
@@ -103,9 +107,7 @@ export default function AccountRoute() {
         </Text>
       </SectionCard>
 
-      {premiumCheckoutUrl && !premium ? (
-        <SecondaryButton label="Premium Checkout" onPress={() => router.push("/paywall")} />
-      ) : null}
+      {!premium ? <SecondaryButton label="Premium Status" onPress={() => router.push("/paywall")} /> : null}
       <SecondaryButton label="Back To Planner" onPress={() => router.push("/planner")} />
       <SecondaryButton
         label={isBusy ? "Signing Out..." : "Sign Out"}

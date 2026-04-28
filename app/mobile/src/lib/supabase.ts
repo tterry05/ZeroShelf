@@ -57,4 +57,10 @@ if (!isWeb) {
   });
 }
 
-export const premiumCheckoutUrl = process.env.EXPO_PUBLIC_PREMIUM_CHECKOUT_URL ?? null;
+export const revenueCatConfig = {
+  appleApiKey: process.env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY ?? null,
+  googleApiKey: process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY ?? null,
+  entitlementId: process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID ?? "premium"
+};
+
+export const revenueCatConfigured = Boolean(revenueCatConfig.appleApiKey || revenueCatConfig.googleApiKey);

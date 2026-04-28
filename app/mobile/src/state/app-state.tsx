@@ -44,7 +44,7 @@ import {
   toggleTask
 } from "@/lib/api";
 import { defaultPreset } from "@/lib/defaults";
-import { premiumCheckoutUrl, supabase } from "@/lib/supabase";
+import { revenueCatConfigured, supabase } from "@/lib/supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -64,7 +64,7 @@ type AppStateValue = {
   isRefreshing: boolean;
   isSignedIn: boolean;
   premium: boolean;
-  premiumCheckoutUrl: string | null;
+  revenueCatConfigured: boolean;
   preset: PlannerPresetState;
   recommendations: Recipe[];
   reportedRecipeIds: string[];
@@ -721,7 +721,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       isRefreshing,
       isSignedIn: Boolean(user),
       premium: premiumSummary.premium,
-      premiumCheckoutUrl,
+      revenueCatConfigured,
       preset,
       recommendations,
       reportedRecipeIds,

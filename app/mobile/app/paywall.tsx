@@ -1,5 +1,4 @@
 import { router, Stack } from "expo-router";
-import * as Linking from "expo-linking";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
@@ -8,7 +7,7 @@ import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
 export default function PaywallRoute() {
-  const { error, freePlanUsed, premium, premiumCheckoutUrl } = useAppState();
+  const { error, freePlanUsed, premium, revenueCatConfigured } = useAppState();
 
   return (
     <ScrollView
@@ -61,23 +60,22 @@ export default function PaywallRoute() {
               ? "Your free completed plan has been used. The next completion requires premium."
               : "Your free completed plan is still available."}
         </Text>
-        {!premium && !premiumCheckoutUrl ? (
+        {!premium && !revenueCatConfigured ? (
           <Text selectable style={{ color: theme.colors.warning, fontSize: 14, lineHeight: 20 }}>
-            Add `EXPO_PUBLIC_PREMIUM_CHECKOUT_URL` to open a live checkout flow from this screen.
+            Add the public RevenueCat mobile keys in Expo / EAS env and finish the native Purchases SDK wiring before this screen can sell premium.
+          </Text>
+        ) : null}
+        {!premium && revenueCatConfigured ? (
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+            RevenueCat public keys are configured. The remaining step is the in-app purchase flow itself, not an external checkout URL.
           </Text>
         ) : null}
       </SectionCard>
 
       <PrimaryButton
-        label={premium ? "Premium Active" : "Open Premium Checkout"}
-        onPress={() => {
-          if (!premiumCheckoutUrl || premium) {
-            return;
-          }
-
-          void Linking.openURL(premiumCheckoutUrl);
-        }}
-        disabled={premium || !premiumCheckoutUrl}
+        label={premium ? "Premium Active" : revenueCatConfigured ? "RevenueCat Flow Still Needs SDK Wiring" : "RevenueCat Keys Required"}
+        onPress={() => {}}
+        disabled
       />
       <SecondaryButton label="Keep Free Flow" onPress={() => router.back()} />
 

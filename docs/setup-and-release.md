@@ -67,7 +67,9 @@ Set these in your local `.env` for development and also on EAS where appropriate
 - `ANDROID_PACKAGE_NAME`
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `EXPO_PUBLIC_PREMIUM_CHECKOUT_URL`
+- `EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY`
+- `EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY`
+- `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID`
 
 ### EAS first-run requirements
 
@@ -178,7 +180,9 @@ Why this matters:
 
 - `gemini-3-flash-preview` is the fast structured-output workhorse
 - the background model is cheaper for normalization and non-blocking work
-- the current embedding flow is sized for `vector(768)` in Postgres
+- Google documents `gemini-embedding-001` as defaulting to `3072` dimensions, with `768`, `1536`, and `3072` as recommended output sizes
+- the current embedding flow is intentionally sized for `vector(768)` in Postgres to keep storage and ANN index cost down
+- the shared Gemini helper now manually normalizes reduced `gemini-embedding-001` vectors because Google calls that out for non-3072 outputs
 
 Important caveat:
 
@@ -217,7 +221,7 @@ Current status:
 
 ## RevenueCat
 
-RevenueCat is also not wired into the live app yet. The current code still uses a simple checkout URL path.
+The app now assumes RevenueCat is the billing direction. The old external checkout URL assumption has been removed.
 
 Set up in RevenueCat:
 
@@ -239,7 +243,7 @@ Operational notes:
 
 Current status:
 
-- env placeholders added
+- env placeholders added and the mobile app now checks for RevenueCat public config instead of a checkout URL
 - no RevenueCat SDK integration code yet
 - no webhook receiver yet
 

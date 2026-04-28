@@ -75,6 +75,15 @@ export function getBackgroundModel() {
   return backgroundModel;
 }
 
+function normalizeVector(values: number[]) {
+  const magnitude = Math.hypot(...values);
+  if (!Number.isFinite(magnitude) || magnitude === 0) {
+    return values;
+  }
+
+  return values.map((value) => value / magnitude);
+}
+
 export async function embedText(text: string): Promise<number[]> {
   assertApiKey();
 
@@ -97,7 +106,18 @@ export async function embedText(text: string): Promise<number[]> {
   }
 
   const payload = await response.json();
-  return payload?.embedding?.values ?? payload?.embeddings?.[0]?.values ?? [];
+  const values = payload?.embedding?.values ?? payload?.embeddings?.[0]?.values ?? [];
+  if (!Array.isArray(values)) {
+    return [];
+  }
+
+  // Gemini docs note that reduced-dimension outputs from gemini-embedding-001
+  // should be normalized manually. Embedding 2 auto-normalizes truncated vectors.
+  if (embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
+    return normalizeVector(values);
+  }
+
+  return values;
 }
 
 export function formatSearchQuery(query: string) {
