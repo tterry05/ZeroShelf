@@ -60,8 +60,8 @@ grant execute on function public.ensure_user_entitlement() to authenticated, ser
 revoke all on function public.ensure_active_draft(uuid, integer) from public, anon, authenticated;
 grant execute on function public.ensure_active_draft(uuid, integer) to authenticated, service_role;
 
-revoke all on function public.upsert_current_preset(uuid, text, integer, integer, integer, planner.appetite_profile, text[], text[], text[], text[], integer, smallint, text[], text[]) from public, anon, authenticated;
-grant execute on function public.upsert_current_preset(uuid, text, integer, integer, integer, planner.appetite_profile, text[], text[], text[], text[], integer, smallint, text[], text[]) to authenticated, service_role;
+revoke all on function public.upsert_current_preset(uuid, text, integer, integer, integer, appetite_profile, text[], text[], text[], text[], integer, smallint, text[], text[]) from public, anon, authenticated;
+grant execute on function public.upsert_current_preset(uuid, text, integer, integer, integer, appetite_profile, text[], text[], text[], text[], integer, smallint, text[], text[]) to authenticated, service_role;
 
 revoke all on function public.start_plan(uuid) from public, anon, authenticated;
 grant execute on function public.start_plan(uuid) to authenticated, service_role;

@@ -116,7 +116,7 @@ create or replace function public.upsert_current_preset(
   p_horizon_days integer,
   p_target_recipe_count integer,
   p_eater_count integer,
-  p_appetite_profile planner.appetite_profile,
+  p_appetite_profile appetite_profile,
   p_cuisines text[],
   p_dietary_tags text[],
   p_goal_tags text[],

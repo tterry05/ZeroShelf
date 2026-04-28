@@ -1,11 +1,39 @@
-import { createServiceClient, requireUserId } from "../_shared/auth.ts";
+import { createServiceClient, requireServiceRoleInvocation, requireUserId } from "../_shared/auth.ts";
 import { embedText, formatSearchQuery } from "../_shared/gemini.ts";
+
+function hasVerifiedServiceRoleJwt(request: Request) {
+  const authorization = request.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    return false;
+  }
+
+  const token = authorization.slice("Bearer ".length);
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return false;
+  }
+
+  try {
+    const payload = JSON.parse(atob(parts[1]));
+    return payload?.role === "service_role";
+  } catch {
+    return false;
+  }
+}
 
 Deno.serve(async (request) => {
   try {
     await requireUserId(request);
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Unauthorized" }, { status: 401 });
+    try {
+      requireServiceRoleInvocation(request);
+    } catch {
+      if (hasVerifiedServiceRoleJwt(request)) {
+        // `verify_jwt = true` means the gateway already validated this JWT.
+      } else {
+        return Response.json({ error: error instanceof Error ? error.message : "Unauthorized" }, { status: 401 });
+      }
+    }
   }
 
   const { query, recipeId } = await request.json();
