@@ -1,4 +1,5 @@
 import { createServiceClient, requireServiceRoleInvocation } from "../_shared/auth.ts";
+import { generateRecipeEmbeddings, RecipeEmbeddingError } from "../_shared/recipe-embeddings.ts";
 
 type ClaimRow = {
   recipe_id: string;
@@ -66,34 +67,6 @@ function computeRetryDelay(attemptCount: number) {
   const baseSeconds = 65;
   const scaled = baseSeconds * Math.max(attemptCount, 1);
   return Math.min(15 * 60, scaled);
-}
-
-async function callRecipeEmbedding(recipeId: string) {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-  }
-
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/recipe-embedding`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceRoleKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      recipe_id: recipeId
-    })
-  });
-
-  const text = await response.text();
-
-  return {
-    ok: response.ok,
-    status: response.status,
-    text
-  };
 }
 
 export async function handler(request: Request) {
@@ -195,14 +168,13 @@ export async function handler(request: Request) {
       break;
     }
 
-    const embedResponse = await callRecipeEmbedding(claimRow.recipe_id);
-
-    if (embedResponse.ok) {
+    try {
+      await generateRecipeEmbeddings(supabase as never, claimRow.recipe_id);
       const finishError = await supabase.rpc("finish_recipe_embedding_job", {
         p_recipe_id: claimRow.recipe_id,
         p_request_count: requestCostPerRecipe,
         p_token_count: tokenCount,
-        p_provider_status: embedResponse.status
+        p_provider_status: 200
       });
 
       if (finishError.error) {
@@ -215,36 +187,42 @@ export async function handler(request: Request) {
         tokenCount
       });
       continue;
-    }
+    } catch (error) {
+      const status =
+        error instanceof RecipeEmbeddingError
+          ? error.status
+          : error instanceof Error && /429/.test(error.message)
+            ? 429
+            : 500;
+      const errorText = truncateError(error instanceof Error ? error.message : "Embedding request failed");
+      const nextAttempt = (claimRow.attempt_count ?? 0) + 1;
 
-    const errorText = truncateError(embedResponse.text || `Embedding request failed with status ${embedResponse.status}`);
-    const nextAttempt = (claimRow.attempt_count ?? 0) + 1;
+      if (status === 429 || status >= 500) {
+        await supabase.rpc("release_recipe_embedding_job", {
+          p_recipe_id: claimRow.recipe_id,
+          p_error: errorText,
+          p_delay_seconds: computeRetryDelay(nextAttempt)
+        });
+        failedJobs.push({
+          recipeId: claimRow.recipe_id,
+          status,
+          error: errorText
+        });
+        rateLimitReason = status === 429 ? "provider_429" : "provider_5xx";
+        break;
+      }
 
-    if (embedResponse.status === 429 || embedResponse.status >= 500) {
-      await supabase.rpc("release_recipe_embedding_job", {
+      await supabase.rpc("fail_recipe_embedding_job", {
         p_recipe_id: claimRow.recipe_id,
         p_error: errorText,
-        p_delay_seconds: computeRetryDelay(nextAttempt)
+        p_provider_status: status
       });
       failedJobs.push({
         recipeId: claimRow.recipe_id,
-        status: embedResponse.status,
+        status,
         error: errorText
       });
-      rateLimitReason = embedResponse.status === 429 ? "provider_429" : "provider_5xx";
-      break;
     }
-
-    await supabase.rpc("fail_recipe_embedding_job", {
-      p_recipe_id: claimRow.recipe_id,
-      p_error: errorText,
-      p_provider_status: embedResponse.status
-    });
-    failedJobs.push({
-      recipeId: claimRow.recipe_id,
-      status: embedResponse.status,
-      error: errorText
-    });
   }
 
   const { data: statsData, error: statsError } = await supabase.rpc("get_recipe_embedding_queue_stats");
