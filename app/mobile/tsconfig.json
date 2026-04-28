@@ -4,6 +4,12 @@
     "strict": true,
     "baseUrl": ".",
     "paths": {
+      "@zeroshelf/shared": [
+        "./src/shared/index.ts"
+      ],
+      "@zeroshelf/shared/*": [
+        "./src/shared/*"
+      ],
       "@/*": [
         "./src/*"
       ]

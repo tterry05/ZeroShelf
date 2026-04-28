@@ -45,7 +45,7 @@ export type RecipeGoalTag = (typeof recipeGoalTagOptions)[number]["id"];
 
 const goalTagAliasMap: Record<string, RecipeGoalTag> = {
   "body build": "muscle-gain",
-  "bodybuilder": "muscle-gain",
+  bodybuilder: "muscle-gain",
   bodybuilding: "muscle-gain",
   bulking: "muscle-gain",
   "family friendly": "family-friendly",
