@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Onboarding - Premium Inventory</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "on-primary-fixed-variant": "#2a5000",
+                "on-secondary": "#ffffff",
+                "tertiary": "#a50013",
+                "on-secondary-fixed-variant": "#633f00",
+                "tertiary-fixed-dim": "#ffb3ac",
+                "primary-fixed-dim": "#9cd764",
+                "outline-variant": "#c2c9b5",
+                "inverse-surface": "#303030",
+                "inverse-primary": "#9cd764",
+                "primary-fixed": "#b7f47d",
+                "outline": "#727a68",
+                "surface-dim": "#dcd9d9",
+                "secondary-container": "#feae2c",
+                "surface-variant": "#e4e2e1",
+                "on-secondary-container": "#6b4500",
+                "tertiary-fixed": "#ffdad6",
+                "secondary-fixed": "#ffddb4",
+                "secondary": "#835500",
+                "on-tertiary-fixed": "#410003",
+                "on-secondary-fixed": "#291800",
+                "inverse-on-surface": "#f3f0f0",
+                "surface-container-high": "#eae7e7",
+                "on-background": "#1b1c1c",
+                "on-primary": "#ffffff",
+                "on-primary-fixed": "#0d2000",
+                "background": "#fcf9f8",
+                "on-primary-container": "#bcfa82",
+                "secondary-fixed-dim": "#ffb955",
+                "surface-bright": "#fcf9f8",
+                "on-surface-variant": "#42493a",
+                "primary": "#305a00",
+                "surface": "#fcf9f8",
+                "surface-container-highest": "#e4e2e1",
+                "surface-container-low": "#f6f3f2",
+                "on-tertiary-fixed-variant": "#93000f",
+                "surface-tint": "#396a00",
+                "surface-container-lowest": "#ffffff",
+                "on-tertiary": "#ffffff",
+                "on-error-container": "#93000a",
+                "on-error": "#ffffff",
+                "primary-container": "#417505",
+                "tertiary-container": "#d2051c",
+                "on-tertiary-container": "#ffe2df",
+                "error-container": "#ffdad6",
+                "on-surface": "#1b1c1c",
+                "error": "#ba1a1a",
+                "surface-container": "#f0eded"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.125rem",
+                "lg": "0.25rem",
+                "xl": "0.5rem",
+                "full": "0.75rem"
+        },
+        "spacing": {
+                "container-max": "1200px",
+                "unit": "4px",
+                "margin": "24px",
+                "gutter": "16px"
+        },
+        "fontFamily": {
+                "body-sm": [
+                        "Inter"
+                ],
+                "headline-lg": [
+                        "Inter"
+                ],
+                "body-lg": [
+                        "Inter"
+                ],
+                "headline-md": [
+                        "Inter"
+                ],
+                "data-mono": [
+                        "Space Grotesk"
+                ],
+                "label-caps": [
+                        "Inter"
+                ]
+        },
+        "fontSize": {
+                "body-sm": [
+                        "14px",
+                        {
+                                "lineHeight": "1.4",
+                                "letterSpacing": "0",
+                                "fontWeight": "400"
+                        }
+                ],
+                "headline-lg": [
+                        "32px",
+                        {
+                                "lineHeight": "1.2",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "body-lg": [
+                        "16px",
+                        {
+                                "lineHeight": "1.5",
+                                "letterSpacing": "0",
+                                "fontWeight": "400"
+                        }
+                ],
+                "headline-md": [
+                        "24px",
+                        {
+                                "lineHeight": "1.3",
+                                "letterSpacing": "-0.01em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "data-mono": [
+                        "14px",
+                        {
+                                "lineHeight": "1",
+                                "letterSpacing": "0.05em",
+                                "fontWeight": "500"
+                        }
+                ],
+                "label-caps": [
+                        "11px",
+                        {
+                                "lineHeight": "1",
+                                "letterSpacing": "0.1em",
+                                "fontWeight": "700"
+                        }
+                ]
+        }
+},
+    },
+  }
+</script>
+<style>
+    /* Custom scanline texture for the input area to match industrial vibe */
+    .bg-scanlines {
+        background-image: repeating-linear-gradient(transparent, transparent 27px, #e4e2e1 28px);
+        background-size: 100% 28px;
+        background-position: 0 4px;
+    }
+</style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-high text-on-background font-body-sm flex justify-center min-h-screen">
+<!-- Mobile Constraint Canvas -->
+<main class="w-full max-w-md bg-surface-container-highest min-h-screen flex flex-col relative shadow-[0_0_40px_rgba(0,0,0,0.05)]">
+<!-- Aisle Strip: Progress Indicator -->
+<div class="w-full h-1 flex">
+<div class="flex-1 bg-primary"></div>
+<div class="flex-1 bg-primary"></div>
+<div class="flex-1 bg-primary"></div>
+<div class="flex-1 bg-primary-fixed"></div>
+<div class="flex-1 bg-surface-variant"></div>
+</div>
+<!-- Section: Wayfinding / Header -->
+<header class="px-6 pt-12 pb-8 flex flex-col gap-unit">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Current Ingredients</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
+                List what you have and we'll prioritize recipes that use it up first.
+            </p>
+</header>
+<!-- Section: Inventory Tile (Locked Input) -->
+<div class="px-6 flex-1 flex flex-col">
+<!-- Level 1 Shelving Container -->
+<div class="relative w-full h-72 border border-outline bg-surface-container-lowest flex flex-col shadow-[inset_0_1px_3px_rgba(0,0,0,0.02)]">
+<!-- Data Strip Header -->
+<div class="h-8 border-b border-surface-variant bg-surface-container-low flex items-center px-3 justify-between">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-widest">Bulk Entry</span>
+<span class="font-data-mono text-data-mono text-outline text-[10px]">INVENTORY-TXT-01</span>
+</div>
+<!-- Fake Input Area with Scanlines -->
+<div class="p-4 flex-1 bg-scanlines relative overflow-hidden">
+<p class="font-data-mono text-data-mono text-outline-variant leading-[28px] opacity-70">
+                        2 lbs Chicken breast, half bag spinach, open jar of pesto...
+                    </p>
+</div>
+<!-- Focused Locked Overlay -->
+<div class="absolute inset-0 bg-surface-container-lowest/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-6 text-center z-10">
+<div class="mb-6 flex flex-col items-center">
+<!-- Premium Badge -->
+<span class="inline-flex items-center justify-center bg-secondary-container text-on-secondary-container font-label-caps text-label-caps uppercase px-3 py-1.5 border border-[#835500]/20 shadow-sm rounded-DEFAULT mb-4">
+<span class="material-symbols-outlined text-[16px] mr-1.5" style="font-variation-settings: 'FILL' 1;">lock</span>
+                            Premium Only
+                        </span>
+</div>
+<!-- Primary Action -->
+<button class="w-full bg-primary text-on-primary font-label-caps text-label-caps py-4 px-6 uppercase tracking-widest border-b-[3px] border-on-primary-fixed-variant active:border-b-0 active:translate-y-[3px] transition-all rounded-DEFAULT flex items-center justify-center group shadow-sm hover:bg-surface-tint">
+                        Unlock Smarter Planning
+                        <span class="material-symbols-outlined ml-2 text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Contextual Information -->
+<div class="mt-6 flex items-start p-4 bg-surface border-l-4 border-primary-container">
+<span class="material-symbols-outlined text-primary-container mr-3 mt-0.5 text-[20px]" style="font-variation-settings: 'FILL' 1;">info</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                    Our system parses your text into precise pantry data.
+                </p>
+</div>
+</div>
+<!-- Section: Bottom Footer Actions -->
+<footer class="mt-auto px-6 pb-12 pt-8">
+<button class="w-full font-label-caps text-label-caps text-outline hover:text-on-surface py-4 uppercase tracking-widest border border-outline hover:bg-surface-variant transition-colors rounded-DEFAULT flex items-center justify-center">
+                Skip for now
+            </button>
+</footer>
+</main>
+</body></html>

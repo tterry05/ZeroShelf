@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Main Planner Discovery</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-tertiary-fixed-variant": "#93000f",
+                        "error": "#ba1a1a",
+                        "secondary-fixed": "#ffddb4",
+                        "on-background": "#1b1c1c",
+                        "secondary-container": "#feae2c",
+                        "on-primary-fixed-variant": "#2a5000",
+                        "tertiary-fixed": "#ffdad6",
+                        "background": "#fcf9f8",
+                        "on-primary-fixed": "#0d2000",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container": "#f0eded",
+                        "primary-container": "#417505",
+                        "on-tertiary-fixed": "#410003",
+                        "surface-bright": "#fcf9f8",
+                        "on-primary": "#ffffff",
+                        "surface-container-highest": "#e4e2e1",
+                        "primary": "#305a00",
+                        "tertiary-container": "#d2051c",
+                        "outline": "#727a68",
+                        "on-secondary-container": "#6b4500",
+                        "on-surface-variant": "#42493a",
+                        "on-error-container": "#93000a",
+                        "error-container": "#ffdad6",
+                        "tertiary-fixed-dim": "#ffb3ac",
+                        "on-surface": "#1b1c1c",
+                        "inverse-on-surface": "#f3f0f0",
+                        "surface-variant": "#e4e2e1",
+                        "on-tertiary": "#ffffff",
+                        "inverse-primary": "#9cd764",
+                        "surface-dim": "#dcd9d9",
+                        "tertiary": "#a50013",
+                        "on-error": "#ffffff",
+                        "primary-fixed": "#b7f47d",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "secondary": "#835500",
+                        "surface-container-high": "#eae7e7",
+                        "on-secondary": "#ffffff",
+                        "surface": "#fcf9f8",
+                        "primary-fixed-dim": "#9cd764",
+                        "on-tertiary-container": "#ffe2df",
+                        "secondary-fixed-dim": "#ffb955",
+                        "surface-container-low": "#f6f3f2",
+                        "on-secondary-fixed": "#291800",
+                        "outline-variant": "#c2c9b5",
+                        "on-primary-container": "#bcfa82",
+                        "inverse-surface": "#303030",
+                        "surface-tint": "#396a00"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "gutter": "16px",
+                        "margin": "24px",
+                        "container-max": "1200px",
+                        "unit": "4px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "data-mono": ["Space Grotesk"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["14px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400" }],
+                        "data-mono": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-lg": ["16px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "label-caps": ["11px", { "lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body-sm min-h-screen pt-14 pb-16 md:pb-0">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex justify-between items-center h-14 px-4 z-50">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-lime-700 dark:text-lime-500">inventory_2</span>
+<h1 class="text-lg font-black tracking-tighter text-zinc-900 dark:text-white uppercase font-sans tracking-tight text-sm font-bold">KITCHEN LOGISTICS</h1>
+</div>
+<button class="text-lime-700 dark:text-lime-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 p-2 rounded active:opacity-80 transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</header>
+<main class="max-w-[container-max] mx-auto px-4 py-6 md:py-8 space-y-8">
+<!-- Pantry Inventory Impact Module -->
+<section class="bg-white border border-outline-variant p-6 rounded-lg space-y-4">
+<div class="flex justify-between items-end border-b border-outline-variant pb-2">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Pantry Inventory Impact</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Current draft utilization efficiency</p>
+</div>
+<div class="text-right">
+<span class="font-data-mono text-data-mono text-primary text-xl">68%</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant block">EFFICIENCY</span>
+</div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between text-xs font-data-mono text-on-surface-variant">
+<span>Available Ingredients Pool</span>
+<span>32 Items Remaining</span>
+</div>
+<div class="h-4 w-full bg-surface-container-high rounded-sm overflow-hidden flex">
+<div class="h-full bg-primary" style="width: 45%;"></div>
+<div class="h-full bg-secondary-container" style="width: 23%;"></div>
+</div>
+<div class="flex justify-between text-xs font-label-caps text-on-surface-variant pt-1">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary"></span> Core Staples Used</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-container"></span> Perishables Assigned</span>
+</div>
+</div>
+</section>
+<!-- Discovery Grid -->
+<section class="space-y-4">
+<div class="flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md text-on-surface">Suggested Additions</h3>
+<button class="font-label-caps text-label-caps text-primary flex items-center gap-1 border border-primary px-3 py-1 rounded">
+<span class="material-symbols-outlined text-[16px]">filter_list</span> FILTER
+                </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Recipe Card 1 -->
+<article class="bg-white border border-outline-variant rounded-lg overflow-hidden flex flex-col">
+<div class="h-32 bg-surface-container-high relative">
+<img alt="Healthy salad bowl" class="w-full h-full object-cover grayscale opacity-80" data-alt="crisp overhead shot of a composed salad in an industrial metal bowl, high contrast, studio lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCZTohoyBFl7zTMJD9WoqjjsXL-hnHHy8JBxQSvi1MvCVr_DfpoVS0b5TlyQLrnQANricD6XtdKUZAkfoC2NLhPVaD2-zdW6nIUzjs3tWTZx7_8kTqh_Uwa1g9JE0Q3xwyadcaeCzCA6NVuErAVK8JVGDGVyQAlk0f57H_4jpl8vDOEiamSYhZ5q3Z4N15vPhQlbLr6JRR3o3xJonz8R51NzuSwtT8_wf9SbrPHpSCmIunvpFLjgx2208lAOF83fenEdpagPy-FHfwV"/>
+<div class="absolute top-2 right-2 bg-primary text-on-primary font-label-caps text-label-caps px-2 py-1 rounded">
+                            HIGH EFFICIENCY MATCH
+                        </div>
+</div>
+<div class="p-4 flex-1 flex flex-col space-y-3">
+<h4 class="font-body-lg text-body-lg font-bold">Roasted Root Vegetable Bowl</h4>
+<div class="flex-1">
+<p class="font-body-sm text-body-sm text-on-surface-variant">Uses 80% of current draft items.</p>
+</div>
+<div class="border-t border-outline-variant pt-3 flex justify-between items-center">
+<div class="font-data-mono text-data-mono text-xs">
+                                +3 NEW ITEMS
+                            </div>
+<button class="bg-primary text-on-primary font-label-caps text-label-caps px-4 py-2 rounded">
+                                ADD TO PLAN
+                            </button>
+</div>
+</div>
+</article>
+<!-- Recipe Card 2 -->
+<article class="bg-white border border-outline-variant rounded-lg overflow-hidden flex flex-col">
+<div class="h-32 bg-surface-container-high relative">
+<img alt="Grilled chicken" class="w-full h-full object-cover grayscale opacity-80" data-alt="precise grid arrangement of grilled chicken breast and roasted vegetables on a white background, minimalist technical style" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCc8nf1rD5GygYuzQLcpfmzHAB6bEbvkE7UZKYUFyhBZ4q1wAYLkouXp3gdaOY_0UYczwenHd0N79Qa3rYyFbc7rxxouYcKQbAjmlsidWmzfVa-9Xr4MoWYIBQstB1TVEPH2YrEbnCDienQNS7HfYoI4eoCyxNp9y3bs-9rC2wxJzTCjMRPJRXug9BMM2x2hMiRaCcUYXgjoCkTsKO6ky4HoHOojuFrG7dH7v81mvBWjbz-1mEzSxRbiXbeIKeG0vmQiX2Puiqaht9B"/>
+<div class="absolute top-2 right-2 bg-secondary-container text-on-secondary-container font-label-caps text-label-caps px-2 py-1 rounded">
+                            MODERATE MATCH
+                        </div>
+</div>
+<div class="p-4 flex-1 flex flex-col space-y-3">
+<h4 class="font-body-lg text-body-lg font-bold">Lemon Herb Chicken Quinoa</h4>
+<div class="flex-1">
+<p class="font-body-sm text-body-sm text-on-surface-variant">Uses 65% of current draft items. Consumes remaining perishable greens.</p>
+</div>
+<div class="border-t border-outline-variant pt-3 flex justify-between items-center">
+<div class="font-data-mono text-data-mono text-xs text-error">
+                                +5 NEW ITEMS
+                            </div>
+<button class="bg-surface-container-high text-on-surface font-label-caps text-label-caps px-4 py-2 rounded hover:bg-surface-variant">
+                                ADD TO PLAN
+                            </button>
+</div>
+</div>
+</article>
+<!-- AI Handoff Card -->
+<article class="bg-surface-variant border border-outline rounded-lg p-6 flex flex-col justify-center items-center text-center space-y-4">
+<span class="material-symbols-outlined text-4xl text-primary">auto_awesome</span>
+<h4 class="font-headline-md text-headline-md">AI Plan Completion</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">System will optimize remaining inventory to generate 3 additional meals with zero waste.</p>
+<button class="bg-primary text-on-primary font-label-caps text-label-caps px-6 py-3 rounded w-full flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]">bolt</span> EXECUTE HANDOFF
+                    </button>
+</article>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full h-16 z-50 flex justify-around items-center bg-white dark:bg-zinc-950 px-2 pb-safe border-t border-zinc-200 dark:border-zinc-800">
+<a class="flex flex-col items-center justify-center text-lime-700 dark:text-lime-400 font-bold active:scale-95 transition-transform w-1/3" href="#">
+<span class="material-symbols-outlined mb-1">calendar_today</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Planner</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-transform w-1/3" href="#">
+<span class="material-symbols-outlined mb-1">shopping_cart</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Grocery</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-transform w-1/3" href="#">
+<span class="material-symbols-outlined mb-1">person</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Account</span>
+</a>
+</nav>
+</body></html>

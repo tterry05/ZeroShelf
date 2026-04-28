@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Incompatibility / Swap Suggestions</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#2a5000",
+                        "on-secondary": "#ffffff",
+                        "tertiary": "#a50013",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "tertiary-fixed-dim": "#ffb3ac",
+                        "primary-fixed-dim": "#9cd764",
+                        "outline-variant": "#c2c9b5",
+                        "inverse-surface": "#303030",
+                        "inverse-primary": "#9cd764",
+                        "primary-fixed": "#b7f47d",
+                        "outline": "#727a68",
+                        "surface-dim": "#dcd9d9",
+                        "secondary-container": "#feae2c",
+                        "surface-variant": "#e4e2e1",
+                        "on-secondary-container": "#6b4500",
+                        "tertiary-fixed": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "secondary": "#835500",
+                        "on-tertiary-fixed": "#410003",
+                        "on-secondary-fixed": "#291800",
+                        "inverse-on-surface": "#f3f0f0",
+                        "surface-container-high": "#eae7e7",
+                        "on-background": "#1b1c1c",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed": "#0d2000",
+                        "background": "#fcf9f8",
+                        "on-primary-container": "#bcfa82",
+                        "secondary-fixed-dim": "#ffb955",
+                        "surface-bright": "#fcf9f8",
+                        "on-surface-variant": "#42493a",
+                        "primary": "#305a00",
+                        "surface": "#fcf9f8",
+                        "surface-container-highest": "#e4e2e1",
+                        "surface-container-low": "#f6f3f2",
+                        "on-tertiary-fixed-variant": "#93000f",
+                        "surface-tint": "#396a00",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "on-error": "#ffffff",
+                        "primary-container": "#417505",
+                        "tertiary-container": "#d2051c",
+                        "on-tertiary-container": "#ffe2df",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1b1c1c",
+                        "error": "#ba1a1a",
+                        "surface-container": "#f0eded"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "container-max": "1200px",
+                        "unit": "4px",
+                        "margin": "24px",
+                        "gutter": "16px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "data-mono": ["Space Grotesk"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["14px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-lg": ["16px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "data-mono": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { background-color: #E8E8E8; } /* Level 0 (Floor): Stone #E8E8E8 */
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="font-body-sm text-on-background min-h-screen pb-20 md:pb-0">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 flex items-center justify-between px-4 h-14 bg-white dark:bg-zinc-900 border-b border-zinc-300 dark:border-zinc-700 transition-colors duration-150 ease-in-out md:hidden">
+<div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">arrow_back</span>
+</div>
+<div class="font-inter uppercase tracking-wider font-bold text-sm text-[#417505] dark:text-green-500 flex-1 text-center">
+<span class="font-black tracking-tighter text-zinc-900 dark:text-zinc-50 text-xl">ZEROSHELF</span>
+</div>
+<div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">tune</span>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="pt-16 px-4 md:pt-6 md:px-margin max-w-container-max mx-auto space-y-6">
+<!-- Alert Header Area -->
+<section class="bg-white border border-[#D1D1D1] rounded p-4 relative overflow-hidden">
+<!-- Scan Line -->
+<div class="absolute top-0 left-0 w-full h-[2px] bg-tertiary"></div>
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-tertiary mt-1" style="font-variation-settings: 'FILL' 1;">warning</span>
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface mb-2">Ingredient Conflict Found</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Your current selections leave 75% of a cabbage and 2 cups of heavy cream unused.</p>
+</div>
+</div>
+</section>
+<!-- Swap Suggestion Container -->
+<section class="bg-white border border-[#D1D1D1] rounded p-4 space-y-4">
+<div class="flex justify-between items-center pb-2 border-b border-surface-variant">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant">PROPOSED SWAP</h2>
+<span class="bg-primary-fixed text-on-primary-fixed font-label-caps text-label-caps px-2 py-1 rounded">OPTIMIZED</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Current Pick -->
+<div class="border border-surface-variant rounded p-3 relative opacity-60">
+<div class="absolute top-2 right-2">
+<span class="material-symbols-outlined text-outline" style="font-variation-settings: 'FILL' 0;">cancel</span>
+</div>
+<span class="font-label-caps text-label-caps text-outline block mb-1">CURRENT</span>
+<h3 class="font-body-lg text-body-lg text-on-surface mb-2">Pesto Pasta</h3>
+<div class="h-24 bg-surface-variant rounded mb-2 bg-cover bg-center" data-alt="close up overhead shot of a bowl of green pesto pasta with fresh basil leaves and pine nuts scattered on top against a white surface" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBRmDCAAlKSsoIp8M_MvGTrNAtQZH1i4fP0HfFX6fOZdLx0ZyImGSK55UHYhlO3bdPJXdEt9d4J0fAQJ-VNF2N_8Ua3PNrso37Q9Py51vJBGG6rTq8SQEv3PwGo0zHKlfGShLM_xubScgsoK0loF8Kfdx5ASQZGhBBqDtre940q-07QQ6No9iKOBbf6WHWZjyhnPsnoDih5y70-VtJrPaOaGb2JJ_sIAjSHq8kGp13x1Wm7CpoYn7UXYyBBC6BXilRe0mGQ54ZNu9me');"></div>
+</div>
+<!-- Suggestion -->
+<div class="border-2 border-primary-container rounded p-3 relative bg-surface-bright shadow-sm">
+<div class="absolute top-2 right-2">
+<span class="material-symbols-outlined text-primary-container" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="font-label-caps text-label-caps text-primary-container block mb-1">SUGGESTION</span>
+<h3 class="font-body-lg text-body-lg text-on-surface mb-2">Creamy Coleslaw &amp; Braised Cabbage</h3>
+<div class="h-24 bg-surface-variant rounded mb-2 bg-cover bg-center" data-alt="a rustic ceramic bowl filled with creamy coleslaw beside a dark cast iron skillet of rich braised cabbage on a wooden farmhouse table" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuC78WV-BKRLUT0JuaM_DHvavxyGx2Mu8dnM_0dIScSHdbcl2YV5Idjvm9oW5PQ-0IoMQVNAjhyVkNaKAseE2VifuUSYMR8X0cdnIWoAzyLEQcv6CCyOn8RTq0lU1ATvJTMb1pYzQu1x1PTZG1S9aTxXSKJY8WIahOL0uMHYOEsIuKglp0jChQ6F9_blfDgyV6k7BHsZyQkHkA_yi3WMT-SvClCaLHpdXf2Nwy87OkZF7OGLASMGgpXQieZNHOXPT2Fj3GfvW2lSSDl7');"></div>
+</div>
+</div>
+<!-- Reason Data Strip -->
+<div class="bg-surface-container-low border border-surface-variant p-3 rounded mt-2">
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-2">This swap uses all remaining produce and dairy, reducing waste by <span class="font-data-mono text-data-mono text-primary">$12</span>.</p>
+<div class="flex gap-2">
+<span class="inline-flex items-center gap-1 font-label-caps text-label-caps text-on-surface-variant bg-surface-variant px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[14px]">eco</span> + 75% Cabbage
+                    </span>
+<span class="inline-flex items-center gap-1 font-label-caps text-label-caps text-on-surface-variant bg-surface-variant px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[14px]">water_drop</span> + 2 cups Cream
+                    </span>
+</div>
+</div>
+</section>
+<!-- Action Area -->
+<section class="flex flex-col gap-3 mt-8">
+<button class="bg-primary-container text-on-primary font-body-lg text-body-lg rounded h-12 w-full flex items-center justify-center hover:bg-surface-tint transition-colors">
+                Accept Swap
+            </button>
+<button class="bg-transparent border border-outline text-on-surface font-body-lg text-body-lg rounded h-12 w-full flex items-center justify-center hover:bg-surface-variant transition-colors">
+                Keep my picks (show leftovers)
+            </button>
+</section>
+</main>
+<!-- BottomNavBar (Hidden on MD up) -->
+<!-- Suppressed on this screen as it is a transactional/task-focused sub-page with a clear "Close" or "Back" action implied. -->
+</body></html>

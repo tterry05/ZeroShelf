@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Recipe Detail - ZeroShelf</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#2a5000",
+                        "on-secondary": "#ffffff",
+                        "tertiary": "#a50013",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "tertiary-fixed-dim": "#ffb3ac",
+                        "primary-fixed-dim": "#9cd764",
+                        "outline-variant": "#c2c9b5",
+                        "inverse-surface": "#303030",
+                        "inverse-primary": "#9cd764",
+                        "primary-fixed": "#b7f47d",
+                        "outline": "#727a68",
+                        "surface-dim": "#dcd9d9",
+                        "secondary-container": "#feae2c",
+                        "surface-variant": "#e4e2e1",
+                        "on-secondary-container": "#6b4500",
+                        "tertiary-fixed": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "secondary": "#835500",
+                        "on-tertiary-fixed": "#410003",
+                        "on-secondary-fixed": "#291800",
+                        "inverse-on-surface": "#f3f0f0",
+                        "surface-container-high": "#eae7e7",
+                        "on-background": "#1b1c1c",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed": "#0d2000",
+                        "background": "#fcf9f8",
+                        "on-primary-container": "#bcfa82",
+                        "secondary-fixed-dim": "#ffb955",
+                        "surface-bright": "#fcf9f8",
+                        "on-surface-variant": "#42493a",
+                        "primary": "#305a00",
+                        "surface": "#fcf9f8",
+                        "surface-container-highest": "#e4e2e1",
+                        "surface-container-low": "#f6f3f2",
+                        "on-tertiary-fixed-variant": "#93000f",
+                        "surface-tint": "#396a00",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "on-error": "#ffffff",
+                        "primary-container": "#417505",
+                        "tertiary-container": "#d2051c",
+                        "on-tertiary-container": "#ffe2df",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1b1c1c",
+                        "error": "#ba1a1a",
+                        "surface-container": "#f0eded"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "container-max": "1200px",
+                        "unit": "4px",
+                        "margin": "24px",
+                        "gutter": "16px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "data-mono": ["Space Grotesk"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["14px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-lg": ["16px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "data-mono": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-high min-h-screen text-on-background pb-32">
+<!-- Contextual Top AppBar (Suppressed Global Nav per Rules, Custom Back Nav) -->
+<header class="fixed top-0 left-0 right-0 h-14 bg-surface-container-lowest border-b border-outline-variant flex items-center px-gutter z-50">
+<button aria-label="Go back" class="text-on-surface flex items-center justify-center p-2 -ml-2">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<div class="ml-2 w-px h-6 bg-outline-variant"></div>
+<span class="ml-4 font-label-caps text-label-caps text-on-surface-variant">RECIPE MANIFEST</span>
+</header>
+<!-- Main Content Canvas -->
+<main class="mt-14 w-full max-w-container-max mx-auto md:max-w-md bg-surface-container-highest">
+<!-- Hero Visual Area -->
+<div class="relative w-full h-72 border-b border-outline-variant bg-surface-variant overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="top-down close-up view of a vibrant chicken taco bowl with black beans, sweet corn, fresh cilantro, lime wedges, and sliced avocado arranged neatly in a dark ceramic bowl, placed on a pristine white marble surface with bright studio lighting emphasizing high contrast and texture" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBGDKzQAt4YlkRBTTUCm59AsSz3aHaiMF1WoM1n2-1zMq8DOwEniAmYRE4Y4bGqOgxN7VY1x3I7PiJG5JEbHSk6kp0ziOLYFl6G0-Nw0495xWuRXGyKQeiTzwCEb05a0GaVbpg9cUf4yP9bLIPENx-Drwundbj1ertXUtAL0faPr_SldqhFLLwv93skD7m0ZZd5GgfqpWw4Y5fXtUudNmbXe3ZyYY-EEW0KwkdJbo967ndG7eFbKnCqtFRZ_Q-oWxgzMHZRSp37mdZc"/>
+<!-- Aisle Marker Badge -->
+<div class="absolute top-4 right-4 bg-surface-container-lowest border border-outline-variant px-2 py-1.5 flex items-center gap-1 shadow-sm">
+<span class="material-symbols-outlined text-[14px] text-on-surface">qr_code_scanner</span>
+<span class="font-data-mono text-data-mono text-on-surface">R-TCB</span>
+</div>
+</div>
+<!-- Title & Metadata Strip (Level 1 Shelving) -->
+<section class="bg-surface-container-lowest border-b border-outline-variant px-gutter py-6">
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-6 tracking-tight">Chicken Taco Bowls</h1>
+<!-- Data Strip Separator -->
+<div class="w-full h-px bg-outline-variant mb-4"></div>
+<!-- Structured Metadata -->
+<div class="flex items-center gap-8">
+<div class="flex flex-col gap-1.5">
+<span class="font-label-caps text-label-caps text-on-surface-variant">PREP TIME</span>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline text-[18px]">timer</span>
+<span class="font-data-mono text-data-mono text-on-surface text-lg">30 MIN</span>
+</div>
+</div>
+<div class="w-px h-8 bg-outline-variant"></div>
+<div class="flex flex-col gap-1.5">
+<span class="font-label-caps text-label-caps text-on-surface-variant">YIELD / PORTION</span>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline text-[18px]">bolt</span>
+<span class="font-data-mono text-data-mono text-on-surface text-lg">450 CAL</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Compatibility Analysis Module -->
+<section class="mt-2 bg-surface-container-lowest border-y border-outline-variant py-6">
+<div class="px-gutter flex items-center justify-between mb-4">
+<h2 class="font-headline-md text-headline-md text-on-surface">Why this fits your plan</h2>
+<span class="material-symbols-outlined text-primary">verified</span>
+</div>
+<div class="px-gutter flex flex-col gap-unit">
+<!-- Bento Block 1: Grocery Reuse -->
+<div class="border border-outline-variant p-4 bg-surface-container-low flex items-start gap-4">
+<div class="mt-0.5 w-8 h-8 rounded-DEFAULT bg-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-secondary-container text-[18px]">recycling</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-caps text-label-caps text-secondary uppercase">Grocery Reuse</span>
+<p class="font-body-sm text-body-sm text-on-surface leading-tight">Uses lime, cilantro, and sour cream already needed for your <span class="font-bold underline decoration-outline-variant decoration-1 underline-offset-2">Enchiladas</span>.</p>
+</div>
+</div>
+<!-- Bento Block 2: Meal Prep -->
+<div class="border border-outline-variant p-4 bg-surface-container-low flex items-start gap-4">
+<div class="mt-0.5 w-8 h-8 rounded-DEFAULT bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary-fixed text-[18px]">inventory_2</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-caps text-label-caps text-primary uppercase">Meal Prep</span>
+<p class="font-body-sm text-body-sm text-on-surface leading-tight">Perfect for 3 make-ahead lunches.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Ingredients List (Warehouse Manifest Style) -->
+<section class="mt-2 bg-surface-container-lowest border-t border-outline-variant">
+<div class="px-gutter py-4 border-b border-outline-variant flex items-end justify-between bg-surface-container-lowest">
+<h2 class="font-headline-md text-headline-md text-on-surface">Ingredients</h2>
+<span class="font-data-mono text-data-mono text-on-surface-variant text-xs">8 ITEMS</span>
+</div>
+<div class="flex flex-col w-full">
+<!-- Header Row -->
+<div class="flex items-center justify-between px-gutter py-2 bg-surface-container-high border-b border-outline-variant">
+<span class="font-label-caps text-label-caps text-on-surface-variant">ITEM DETAILS</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">INVENTORY STATUS</span>
+</div>
+<!-- Zebra Striped List Items -->
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-body-sm text-body-sm text-on-surface">1 lb Chicken breast</span>
+</div>
+<span class="font-label-caps text-label-caps text-primary-container bg-primary-fixed-dim px-2 py-1 border border-primary-fixed">IN DRAFT</span>
+</div>
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-low border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-body-sm text-body-sm text-on-surface">1 Lime</span>
+</div>
+<span class="font-label-caps text-label-caps text-primary-container bg-primary-fixed-dim px-2 py-1 border border-primary-fixed">IN DRAFT</span>
+</div>
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-body-sm text-body-sm text-on-surface">Fresh Cilantro</span>
+</div>
+<span class="font-label-caps text-label-caps text-primary-container bg-primary-fixed-dim px-2 py-1 border border-primary-fixed">IN DRAFT</span>
+</div>
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-low border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-body-sm text-body-sm text-on-surface">Sour Cream</span>
+</div>
+<span class="font-label-caps text-label-caps text-primary-container bg-primary-fixed-dim px-2 py-1 border border-primary-fixed">IN DRAFT</span>
+</div>
+<!-- Item not in draft -->
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">radio_button_unchecked</span>
+<span class="font-body-sm text-body-sm text-on-surface">Taco Seasoning</span>
+</div>
+<span class="font-data-mono text-data-mono text-on-surface-variant text-xs">REQ</span>
+</div>
+<div class="flex items-center justify-between px-gutter py-3 bg-surface-container-low border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">radio_button_unchecked</span>
+<span class="font-body-sm text-body-sm text-on-surface">1 Canned Black Beans</span>
+</div>
+<span class="font-data-mono text-data-mono text-on-surface-variant text-xs">REQ</span>
+</div>
+</div>
+</section>
+</main>
+<!-- Sticky Bottom Action Tray (Contextual, replacing Global BottomNavBar) -->
+<div class="fixed bottom-0 left-0 right-0 w-full max-w-container-max mx-auto md:max-w-md bg-surface-container-lowest border-t-2 border-outline-variant px-gutter py-4 flex flex-col gap-3 z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+<button class="w-full bg-primary text-on-primary font-label-caps text-label-caps uppercase tracking-wider py-4 rounded-lg flex items-center justify-center gap-2 hover:bg-primary-container transition-colors">
+<span class="material-symbols-outlined text-[18px]">add</span>
+            Add to Plan
+        </button>
+<a class="text-center font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface underline decoration-1 underline-offset-4 py-1" href="#">View full recipe</a>
+</div>
+</body></html>

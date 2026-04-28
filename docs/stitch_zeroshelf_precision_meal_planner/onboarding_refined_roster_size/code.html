@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Kitchen Logistics - Onboarding</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#2a5000",
+                        "on-secondary": "#ffffff",
+                        "tertiary": "#a50013",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "tertiary-fixed-dim": "#ffb3ac",
+                        "primary-fixed-dim": "#9cd764",
+                        "outline-variant": "#c2c9b5",
+                        "inverse-surface": "#303030",
+                        "inverse-primary": "#9cd764",
+                        "primary-fixed": "#b7f47d",
+                        "outline": "#727a68",
+                        "surface-dim": "#dcd9d9",
+                        "secondary-container": "#feae2c",
+                        "surface-variant": "#e4e2e1",
+                        "on-secondary-container": "#6b4500",
+                        "tertiary-fixed": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "secondary": "#835500",
+                        "on-tertiary-fixed": "#410003",
+                        "on-secondary-fixed": "#291800",
+                        "inverse-on-surface": "#f3f0f0",
+                        "surface-container-high": "#eae7e7",
+                        "on-background": "#1b1c1c",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed": "#0d2000",
+                        "background": "#fcf9f8",
+                        "on-primary-container": "#bcfa82",
+                        "secondary-fixed-dim": "#ffb955",
+                        "surface-bright": "#fcf9f8",
+                        "on-surface-variant": "#42493a",
+                        "primary": "#305a00",
+                        "surface": "#fcf9f8",
+                        "surface-container-highest": "#e4e2e1",
+                        "surface-container-low": "#f6f3f2",
+                        "on-tertiary-fixed-variant": "#93000f",
+                        "surface-tint": "#396a00",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "on-error": "#ffffff",
+                        "primary-container": "#417505",
+                        "tertiary-container": "#d2051c",
+                        "on-tertiary-container": "#ffe2df",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1b1c1c",
+                        "error": "#ba1a1a",
+                        "surface-container": "#f0eded"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "container-max": "1200px",
+                        "unit": "4px",
+                        "margin": "24px",
+                        "gutter": "16px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "data-mono": ["Space Grotesk"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["14px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-lg": ["16px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "data-mono": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .icon-fill {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex flex-col font-body-sm text-body-sm selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Top Header & Progress -->
+<header class="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-40">
+<div class="flex items-center justify-between px-gutter pt-4 pb-2">
+<span class="font-data-mono text-data-mono text-outline">03/04</span>
+<span class="font-data-mono text-data-mono text-primary">75%</span>
+</div>
+<div class="px-gutter pb-4">
+<div class="flex items-center gap-2 text-outline mb-2">
+<button class="flex items-center gap-1 font-label-caps text-label-caps uppercase tracking-wider hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        BACK
+      </button>
+</div>
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary icon-fill">inventory_2</span>
+<span class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Household Config</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Define Roster Size</h1>
+</div>
+<!-- Progress Bar -->
+<div class="h-1 bg-surface-variant w-full overflow-hidden">
+<div class="h-full bg-primary w-3/4"></div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-gutter py-margin pb-32 flex flex-col gap-8 max-w-md mx-auto w-full">
+<p class="font-body-lg text-body-lg text-on-surface-variant">Establish baseline consumption metrics for accurate logistics planning.</p>
+<!-- Section: Roster -->
+<section class="flex flex-col gap-3">
+<div class="border border-outline-variant rounded bg-surface-container-lowest flex flex-col">
+<!-- Adults -->
+<div class="flex items-start justify-between p-4 border-b border-surface-variant">
+<div>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold block">Adults</span>
+<div class="flex flex-col gap-1 mt-2">
+<span class="bg-surface-container text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded uppercase inline-block w-max">Male: ~2500 kcal</span>
+<span class="bg-surface-container text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded uppercase inline-block w-max">Female: ~2000 kcal</span>
+</div>
+</div>
+<div class="flex items-center border border-outline-variant rounded bg-surface-container-lowest h-8 mt-1">
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-r border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">remove</span>
+</button>
+<div class="px-4 font-data-mono text-data-mono text-on-surface min-w-[40px] text-center">2</div>
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-l border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+</button>
+</div>
+</div>
+<!-- Teens -->
+<div class="flex items-start justify-between p-4 border-b border-surface-variant">
+<div>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold block">Teens</span>
+<div class="mt-2">
+<span class="bg-surface-container text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded uppercase inline-block w-max">Avg: ~2200 kcal</span>
+</div>
+</div>
+<div class="flex items-center border border-outline-variant rounded bg-surface-container-lowest h-8 mt-1">
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-r border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">remove</span>
+</button>
+<div class="px-4 font-data-mono text-data-mono text-on-surface min-w-[40px] text-center">0</div>
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-l border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+</button>
+</div>
+</div>
+<!-- Children -->
+<div class="flex items-start justify-between p-4">
+<div>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold block">Children</span>
+<div class="mt-2">
+<span class="bg-surface-container text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded uppercase inline-block w-max">Avg: ~1600 kcal</span>
+</div>
+</div>
+<div class="flex items-center border border-outline-variant rounded bg-surface-container-lowest h-8 mt-1">
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-r border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">remove</span>
+</button>
+<div class="px-4 font-data-mono text-data-mono text-on-surface min-w-[40px] text-center">1</div>
+<button class="w-8 h-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant transition-colors border-l border-outline-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Total Estimate Strip -->
+<div class="mt-2 p-4 bg-surface-container-high rounded border border-surface-variant flex justify-between items-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-widest">Est. Daily Requirement</span>
+<span class="font-data-mono text-data-mono text-primary font-bold text-lg">~6100 KCAL</span>
+</div>
+</section>
+</main>
+<!-- Fixed Bottom CTA -->
+<div class="fixed bottom-0 w-full bg-surface-container-lowest border-t border-outline-variant p-4 z-50 shadow-[0_-4px_16px_rgba(0,0,0,0.05)]">
+<div class="max-w-md mx-auto w-full">
+<button class="w-full bg-primary text-on-primary py-4 px-6 rounded font-label-caps text-label-caps uppercase tracking-widest flex justify-between items-center hover:bg-surface-tint transition-colors active:scale-[0.98]">
+<span>Next Phase</span>
+<span class="material-symbols-outlined icon-fill">arrow_forward</span>
+</button>
+</div>
+</div>
+</body></html>

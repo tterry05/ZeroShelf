@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Kitchen Logistics - Grocery</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed-variant": "#93000f",
+                      "error": "#ba1a1a",
+                      "secondary-fixed": "#ffddb4",
+                      "on-background": "#1b1c1c",
+                      "secondary-container": "#feae2c",
+                      "on-primary-fixed-variant": "#2a5000",
+                      "tertiary-fixed": "#ffdad6",
+                      "background": "#fcf9f8",
+                      "on-primary-fixed": "#0d2000",
+                      "surface-container-lowest": "#ffffff",
+                      "surface-container": "#f0eded",
+                      "primary-container": "#417505",
+                      "on-tertiary-fixed": "#410003",
+                      "surface-bright": "#fcf9f8",
+                      "on-primary": "#ffffff",
+                      "surface-container-highest": "#e4e2e1",
+                      "primary": "#305a00",
+                      "tertiary-container": "#d2051c",
+                      "outline": "#727a68",
+                      "on-secondary-container": "#6b4500",
+                      "on-surface-variant": "#42493a",
+                      "on-error-container": "#93000a",
+                      "error-container": "#ffdad6",
+                      "tertiary-fixed-dim": "#ffb3ac",
+                      "on-surface": "#1b1c1c",
+                      "inverse-on-surface": "#f3f0f0",
+                      "surface-variant": "#e4e2e1",
+                      "on-tertiary": "#ffffff",
+                      "inverse-primary": "#9cd764",
+                      "surface-dim": "#dcd9d9",
+                      "tertiary": "#a50013",
+                      "on-error": "#ffffff",
+                      "primary-fixed": "#b7f47d",
+                      "on-secondary-fixed-variant": "#633f00",
+                      "secondary": "#835500",
+                      "surface-container-high": "#eae7e7",
+                      "on-secondary": "#ffffff",
+                      "surface": "#fcf9f8",
+                      "primary-fixed-dim": "#9cd764",
+                      "on-tertiary-container": "#ffe2df",
+                      "secondary-fixed-dim": "#ffb955",
+                      "surface-container-low": "#f6f3f2",
+                      "on-secondary-fixed": "#291800",
+                      "outline-variant": "#c2c9b5",
+                      "on-primary-container": "#bcfa82",
+                      "inverse-surface": "#303030",
+                      "surface-tint": "#396a00"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "gutter": "16px",
+                      "margin": "24px",
+                      "container-max": "1200px",
+                      "unit": "4px"
+              },
+              "fontFamily": {
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "data-mono": [
+                              "Space Grotesk"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "label-caps": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "1.4",
+                                      "letterSpacing": "0",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "data-mono": [
+                              "14px",
+                              {
+                                      "lineHeight": "1",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-lg": [
+                              "16px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "letterSpacing": "0",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "1.3",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "label-caps": [
+                              "11px",
+                              {
+                                      "lineHeight": "1",
+                                      "letterSpacing": "0.1em",
+                                      "fontWeight": "700"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-lg text-body-lg antialiased pb-24 md:pb-0 pt-14 md:pt-16">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex justify-between items-center h-14 px-4 z-50">
+<button class="text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 active:opacity-80 transition-colors p-2 rounded">
+<span class="material-symbols-outlined">inventory_2</span>
+</button>
+<div class="font-sans tracking-tight text-sm font-bold uppercase text-lg font-black tracking-tighter text-zinc-900 dark:text-white">
+            KITCHEN LOGISTICS
+        </div>
+<button class="text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 active:opacity-80 transition-colors p-2 rounded">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="max-w-container-max mx-auto px-gutter md:px-margin pt-margin">
+<!-- Header Section -->
+<div class="mb-8">
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-2">Grocery Manifest</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">Generated for active meal plan week.</p>
+<!-- Summary Metrics Bento -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="bg-surface-container-lowest border border-outline-variant p-4 rounded-lg flex flex-col justify-between">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary text-[20px]">payments</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Total Estimated Cost</span>
+</div>
+<div class="font-data-mono text-data-mono text-on-surface text-2xl">~$85.00</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant p-4 rounded-lg flex flex-col justify-between">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">analytics</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Market Accuracy Score</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-data-mono text-data-mono text-on-surface text-2xl">94%</span>
+<span class="font-data-mono text-data-mono text-on-surface-variant text-sm">Deviation: ±6%</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Aisle Strips Container -->
+<div class="space-y-8">
+<!-- Section: To Buy -->
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface mb-4 border-b border-outline-variant pb-2 flex items-center justify-between">
+<span>TO BUY</span>
+<span class="font-data-mono text-data-mono text-on-surface-variant bg-surface-container px-2 py-1 rounded">12 ITEMS</span>
+</h2>
+<!-- Aisle Group: Produce -->
+<div class="mb-6">
+<div class="flex items-center gap-2 mb-3 bg-surface-container-low px-2 py-1 rounded">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">local_florist</span>
+<h3 class="font-label-caps text-label-caps text-on-surface uppercase">PRODUCE (A1)</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Item Tile -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded relative flex flex-col">
+<div class="p-3 pb-2 flex justify-between items-start">
+<div>
+<h4 class="font-body-lg text-body-lg text-on-surface font-semibold">Organic Spinach</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Pre-washed, bagged</p>
+</div>
+<span class="bg-primary-container text-on-primary-container font-label-caps text-label-caps px-2 py-1 rounded-sm uppercase">COLD</span>
+</div>
+<div class="border-t border-outline-variant w-full my-1"></div>
+<div class="p-3 pt-2 bg-surface-container-lowest mt-auto flex justify-between items-center">
+<span class="font-data-mono text-data-mono text-on-surface-variant">QTY: 2 BAGS</span>
+<button class="w-6 h-6 border border-outline rounded flex items-center justify-center hover:bg-surface-container">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+<!-- Item Tile -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded relative flex flex-col">
+<div class="p-3 pb-2 flex justify-between items-start">
+<div>
+<h4 class="font-body-lg text-body-lg text-on-surface font-semibold">Roma Tomatoes</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Firm, on vine</p>
+</div>
+</div>
+<div class="border-t border-outline-variant w-full my-1"></div>
+<div class="p-3 pt-2 bg-surface-container-lowest mt-auto flex justify-between items-center">
+<span class="font-data-mono text-data-mono text-on-surface-variant">QTY: 1.5 LBS</span>
+<button class="w-6 h-6 border border-outline rounded flex items-center justify-center hover:bg-surface-container">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Aisle Group: Dairy -->
+<div class="mb-6">
+<div class="flex items-center gap-2 mb-3 bg-surface-container-low px-2 py-1 rounded">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">egg_alt</span>
+<h3 class="font-label-caps text-label-caps text-on-surface uppercase">DAIRY (A3)</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Item Tile -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded relative flex flex-col">
+<div class="p-3 pb-2 flex justify-between items-start">
+<div>
+<h4 class="font-body-lg text-body-lg text-on-surface font-semibold">Whole Milk</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Local brand preferred</p>
+</div>
+<span class="bg-primary-container text-on-primary-container font-label-caps text-label-caps px-2 py-1 rounded-sm uppercase">COLD</span>
+</div>
+<div class="border-t border-outline-variant w-full my-1"></div>
+<div class="p-3 pt-2 bg-surface-container-lowest mt-auto flex justify-between items-center">
+<span class="font-data-mono text-data-mono text-on-surface-variant">QTY: 1 GAL</span>
+<button class="w-6 h-6 border border-outline rounded flex items-center justify-center hover:bg-surface-container">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Section: Already Owned -->
+<div class="opacity-80">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-4 border-b border-outline-variant pb-2 flex items-center justify-between">
+<span>ALREADY OWNED</span>
+<span class="font-data-mono text-data-mono text-on-surface-variant bg-surface-container px-2 py-1 rounded">VERIFIED</span>
+</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Item Tile - Verified -->
+<div class="bg-surface-container border border-outline-variant rounded relative flex flex-col">
+<div class="p-3 pb-2 flex justify-between items-start">
+<div>
+<h4 class="font-body-lg text-body-lg text-on-surface line-through text-on-surface-variant">Olive Oil</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Pantry</p>
+</div>
+<span class="material-symbols-outlined text-primary text-[20px]">inventory_2</span>
+</div>
+<div class="border-t border-outline-variant w-full my-1"></div>
+<div class="p-3 pt-2 mt-auto">
+<span class="font-data-mono text-data-mono text-on-surface-variant">STOCK: OK</span>
+</div>
+</div>
+<!-- Item Tile - Verified -->
+<div class="bg-surface-container border border-outline-variant rounded relative flex flex-col">
+<div class="p-3 pb-2 flex justify-between items-start">
+<div>
+<h4 class="font-body-lg text-body-lg text-on-surface line-through text-on-surface-variant">Kosher Salt</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Pantry</p>
+</div>
+<span class="material-symbols-outlined text-primary text-[20px]">inventory_2</span>
+</div>
+<div class="border-t border-outline-variant w-full my-1"></div>
+<div class="p-3 pt-2 mt-auto">
+<span class="font-data-mono text-data-mono text-on-surface-variant">STOCK: OK</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full h-16 z-50 flex justify-around items-center bg-white dark:bg-zinc-950 px-2 pb-safe border-t border-zinc-200 dark:border-zinc-800 md:hidden">
+<a class="flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-transform w-full h-full" href="#">
+<span class="material-symbols-outlined mb-1">calendar_today</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Planner</span>
+</a>
+<a class="flex flex-col items-center justify-center text-lime-700 dark:text-lime-400 font-bold active:scale-95 transition-transform w-full h-full" href="#">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1;">shopping_cart</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Grocery</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-transform w-full h-full" href="#">
+<span class="material-symbols-outlined mb-1">person</span>
+<span class="font-sans text-[10px] font-bold uppercase tracking-widest">Account</span>
+</a>
+</nav>
+</body></html>

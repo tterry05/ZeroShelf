@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Taste &amp; Effort</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#2a5000",
+                        "on-secondary": "#ffffff",
+                        "tertiary": "#a50013",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "tertiary-fixed-dim": "#ffb3ac",
+                        "primary-fixed-dim": "#9cd764",
+                        "outline-variant": "#c2c9b5",
+                        "inverse-surface": "#303030",
+                        "inverse-primary": "#9cd764",
+                        "primary-fixed": "#b7f47d",
+                        "outline": "#727a68",
+                        "surface-dim": "#dcd9d9",
+                        "secondary-container": "#feae2c",
+                        "surface-variant": "#e4e2e1",
+                        "on-secondary-container": "#6b4500",
+                        "tertiary-fixed": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "secondary": "#835500",
+                        "on-tertiary-fixed": "#410003",
+                        "on-secondary-fixed": "#291800",
+                        "inverse-on-surface": "#f3f0f0",
+                        "surface-container-high": "#eae7e7",
+                        "on-background": "#1b1c1c",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed": "#0d2000",
+                        "background": "#fcf9f8",
+                        "on-primary-container": "#bcfa82",
+                        "secondary-fixed-dim": "#ffb955",
+                        "surface-bright": "#fcf9f8",
+                        "on-surface-variant": "#42493a",
+                        "primary": "#305a00",
+                        "surface": "#fcf9f8",
+                        "surface-container-highest": "#e4e2e1",
+                        "surface-container-low": "#f6f3f2",
+                        "on-tertiary-fixed-variant": "#93000f",
+                        "surface-tint": "#396a00",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "on-error": "#ffffff",
+                        "primary-container": "#417505",
+                        "tertiary-container": "#d2051c",
+                        "on-tertiary-container": "#ffe2df",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1b1c1c",
+                        "error": "#ba1a1a",
+                        "surface-container": "#f0eded"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "container-max": "1200px",
+                        "unit": "4px",
+                        "margin": "24px",
+                        "gutter": "16px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "data-mono": ["Space Grotesk"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["14px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-lg": ["16px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "data-mono": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: #E8E8E8; /* Level 0 Floor */
+            color: #1b1c1c; /* on-background */
+        }
+        /* Custom styles for sliders to match brand */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 4px;
+            background: #305a00; /* Primary */
+            cursor: pointer;
+            margin-top: -8px;
+            border: 2px solid #ffffff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e4e2e1; /* surface-variant */
+            border-radius: 2px;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="font-body-lg text-body-lg antialiased min-h-screen flex justify-center bg-[#E8E8E8]">
+<!-- Mobile Device Container -->
+<div class="w-full max-w-md bg-surface flex flex-col h-screen overflow-hidden shadow-2xl relative">
+<!-- Header & Progress -->
+<header class="pt-12 pb-6 px-6 bg-surface shrink-0 z-10 border-b border-surface-variant">
+<!-- Progress Bar -->
+<div class="mb-6 flex items-center justify-between">
+<span class="font-data-mono text-data-mono text-outline">02/04</span>
+<div class="flex-grow mx-4 h-1 bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-primary w-1/2"></div>
+</div>
+<span class="font-data-mono text-data-mono text-primary">50%</span>
+</div>
+<button class="mb-4 text-outline flex items-center gap-1 font-label-caps text-label-caps uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                Back
+            </button>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Taste &amp; Effort</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Define your culinary boundaries and available bandwidth.</p>
+</header>
+<!-- Scrollable Content -->
+<main class="flex-grow overflow-y-auto px-6 py-8 space-y-10">
+<!-- Section 1: Cuisines -->
+<section>
+<div class="flex items-center gap-2 mb-4 border-b border-surface-variant pb-2">
+<span class="material-symbols-outlined text-primary">restaurant</span>
+<h2 class="font-headline-md text-headline-md text-on-surface">Cuisines</h2>
+</div>
+<div class="flex flex-wrap gap-2">
+<button class="px-4 py-2 bg-primary text-on-primary border border-primary rounded font-body-sm text-body-sm transition-colors">Mexican</button>
+<button class="px-4 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">Italian</button>
+<button class="px-4 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">Thai</button>
+<button class="px-4 py-2 bg-primary text-on-primary border border-primary rounded font-body-sm text-body-sm transition-colors">Quick Skillet</button>
+<button class="px-4 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">Sheet Pan</button>
+<button class="px-4 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">Mediterranean</button>
+<button class="px-4 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">Asian Fusion</button>
+</div>
+</section>
+<!-- Section 2: Dietary Boundaries -->
+<section>
+<div class="flex items-center gap-2 mb-4 border-b border-surface-variant pb-2">
+<span class="material-symbols-outlined text-primary">health_and_safety</span>
+<h2 class="font-headline-md text-headline-md text-on-surface">Dietary Boundaries</h2>
+</div>
+<div class="flex flex-wrap gap-2">
+<button class="flex items-center gap-2 px-3 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[18px]">grass</span>
+                        GF
+                    </button>
+<button class="flex items-center gap-2 px-3 py-2 bg-primary text-on-primary border border-primary rounded font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[18px]">water_drop</span>
+                        Dairy-Free
+                    </button>
+<button class="flex items-center gap-2 px-3 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[18px]">warning</span>
+                        Nut Allergy
+                    </button>
+<button class="flex items-center gap-2 px-3 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[18px]">eco</span>
+                        Vegan
+                    </button>
+<button class="flex items-center gap-2 px-3 py-2 bg-surface text-on-surface border border-outline rounded font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[18px]">set_meal</span>
+                        Pescatarian
+                    </button>
+</div>
+</section>
+<!-- Section 3: Sliders -->
+<section class="space-y-8 bg-surface-container-lowest p-5 border border-surface-variant rounded">
+<div>
+<div class="flex justify-between items-end mb-3">
+<h3 class="font-body-lg text-body-lg font-semibold text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">timer</span>
+                            Avg Cook Time
+                        </h3>
+<span class="font-data-mono text-data-mono text-primary bg-surface-variant px-2 py-1 rounded">20-45 mins</span>
+</div>
+<input aria-label="Average Cook Time" class="w-full appearance-none bg-transparent focus:outline-none" max="120" min="10" type="range" value="45"/>
+<div class="flex justify-between mt-2 font-label-caps text-label-caps text-outline">
+<span>10m</span>
+<span>120m+</span>
+</div>
+</div>
+<div>
+<div class="flex justify-between items-end mb-3">
+<h3 class="font-body-lg text-body-lg font-semibold text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">fitness_center</span>
+                            Effort Level
+                        </h3>
+<span class="font-data-mono text-data-mono text-primary bg-surface-variant px-2 py-1 rounded">Medium</span>
+</div>
+<input aria-label="Effort Level" class="w-full appearance-none bg-transparent focus:outline-none" max="5" min="1" step="1" type="range" value="3"/>
+<div class="flex justify-between mt-2 font-label-caps text-label-caps text-outline">
+<span>Low</span>
+<span>Chef</span>
+</div>
+</div>
+<div class="flex items-start gap-2 p-3 bg-surface-container-low rounded border-l-4 border-secondary-container">
+<span class="material-symbols-outlined text-secondary-container text-[20px] shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Always verify source recipe instructions for safety.</p>
+</div>
+</section>
+<!-- Spacer to ensure content isn't hidden behind fixed bottom bar -->
+<div class="h-24"></div>
+</main>
+<!-- Bottom CTA Fixed -->
+<div class="absolute bottom-0 left-0 w-full p-6 bg-surface border-t border-surface-variant shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20">
+<button class="w-full py-4 bg-primary text-on-primary font-body-lg text-body-lg font-semibold rounded flex items-center justify-center gap-2 hover:bg-surface-tint transition-colors focus:ring-2 focus:ring-primary-fixed focus:outline-none">
+                Next: Kitchen Baseline
+                <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+</div>
+</div>
+</body></html>

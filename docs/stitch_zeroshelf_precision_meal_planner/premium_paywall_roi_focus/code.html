@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Premium Paywall - Kitchen Logistics</title>
+<!-- Google Fonts: Inter (sans) & Space Grotesk (mono) -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Config -->
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-tertiary-fixed-variant": "#93000f",
+                    "error": "#ba1a1a",
+                    "secondary-fixed": "#ffddb4",
+                    "on-background": "#1b1c1c",
+                    "secondary-container": "#feae2c",
+                    "on-primary-fixed-variant": "#2a5000",
+                    "tertiary-fixed": "#ffdad6",
+                    "background": "#fcf9f8",
+                    "on-primary-fixed": "#0d2000",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-container": "#f0eded",
+                    "primary-container": "#417505",
+                    "on-tertiary-fixed": "#410003",
+                    "surface-bright": "#fcf9f8",
+                    "on-primary": "#ffffff",
+                    "surface-container-highest": "#e4e2e1",
+                    "primary": "#305a00",
+                    "tertiary-container": "#d2051c",
+                    "outline": "#727a68",
+                    "on-secondary-container": "#6b4500",
+                    "on-surface-variant": "#42493a",
+                    "on-error-container": "#93000a",
+                    "error-container": "#ffdad6",
+                    "tertiary-fixed-dim": "#ffb3ac",
+                    "on-surface": "#1b1c1c",
+                    "inverse-on-surface": "#f3f0f0",
+                    "surface-variant": "#e4e2e1",
+                    "on-tertiary": "#ffffff",
+                    "inverse-primary": "#9cd764",
+                    "surface-dim": "#dcd9d9",
+                    "tertiary": "#a50013",
+                    "on-error": "#ffffff",
+                    "primary-fixed": "#b7f47d",
+                    "on-secondary-fixed-variant": "#633f00",
+                    "secondary": "#835500",
+                    "surface-container-high": "#eae7e7",
+                    "on-secondary": "#ffffff",
+                    "surface": "#fcf9f8",
+                    "primary-fixed-dim": "#9cd764",
+                    "on-tertiary-container": "#ffe2df",
+                    "secondary-fixed-dim": "#ffb955",
+                    "surface-container-low": "#f6f3f2",
+                    "on-secondary-fixed": "#291800",
+                    "outline-variant": "#c2c9b5",
+                    "on-primary-container": "#bcfa82",
+                    "inverse-surface": "#303030",
+                    "surface-tint": "#396a00"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "spacing": {
+                    "gutter": "16px",
+                    "margin": "24px",
+                    "container-max": "1200px",
+                    "unit": "4px"
+            },
+            "fontFamily": {
+                    "body-sm": ["Inter"],
+                    "data-mono": ["Space Grotesk"],
+                    "headline-lg": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "label-caps": ["Inter"]
+            },
+            "fontSize": {
+                    "body-sm": ["14px", {"lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400"}],
+                    "data-mono": ["14px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                    "headline-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "body-lg": ["16px", {"lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400"}],
+                    "headline-md": ["24px", {"lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "label-caps": ["11px", {"lineHeight": "1", "letterSpacing": "0.1em", "fontWeight": "700"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined.fill {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Hide scrollbar for clean industrial look */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body-sm min-h-screen flex flex-col items-center justify-center p-gutter">
+<!-- Modal Container -->
+<main class="w-full max-w-[800px] bg-surface-container-lowest border border-outline-variant rounded-DEFAULT relative overflow-hidden flex flex-col">
+<!-- Header Strip -->
+<header class="flex justify-between items-center p-gutter border-b border-surface-variant bg-surface-container-low">
+<div class="flex items-center gap-2 text-primary">
+<span class="material-symbols-outlined fill">inventory_2</span>
+<span class="font-label-caps text-label-caps uppercase tracking-widest">System Upgrade</span>
+</div>
+<button aria-label="Close" class="text-on-surface-variant hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined">close</span>
+</button>
+</header>
+<div class="p-margin md:p-[48px] flex flex-col gap-margin">
+<!-- Hero Copy -->
+<section class="flex flex-col gap-unit max-w-[600px]">
+<h1 class="font-headline-lg text-headline-lg text-on-background tracking-tight">ROI THROUGH ZERO WASTE</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+                    Upgrade to Premium Logistics. The $40 annual plan is engineered to pay for itself—our data shows users reduce household grocery waste by up to 30% through precise inventory tracking and predictive expiry alerts.
+                </p>
+</section>
+<!-- Pricing Grid (Industrial Bento Style) -->
+<section class="grid grid-cols-1 md:grid-cols-3 gap-unit mt-4">
+<!-- Monthly Plan -->
+<div class="border border-outline-variant bg-surface-container-lowest p-gutter flex flex-col justify-between relative cursor-pointer hover:bg-surface-container-low transition-colors rounded-DEFAULT">
+<div>
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-2 block">Monthly</span>
+<div class="font-data-mono text-headline-md text-on-background tracking-tighter mb-1">$6.00</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Billed every 30 days</span>
+</div>
+</div>
+<!-- 3-Month Plan -->
+<div class="border border-outline-variant bg-surface-container-lowest p-gutter flex flex-col justify-between relative cursor-pointer hover:bg-surface-container-low transition-colors rounded-DEFAULT">
+<div>
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-2 block">Quarterly</span>
+<div class="font-data-mono text-headline-md text-on-background tracking-tighter mb-1">$15.00</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">$5.00 / mo</span>
+</div>
+</div>
+<!-- Yearly Plan (Featured) -->
+<div class="border-2 border-primary bg-surface-container-lowest p-gutter flex flex-col justify-between relative cursor-pointer shadow-[inset_0_0_0_2px_theme('colors.surface-container-lowest')] rounded-DEFAULT">
+<div class="absolute top-0 right-0 bg-primary text-on-primary px-2 py-1 font-label-caps text-[10px] tracking-widest uppercase rounded-bl-DEFAULT">
+                        Max ROI
+                    </div>
+<div>
+<span class="font-label-caps text-label-caps text-primary mb-2 block">Annual</span>
+<div class="font-data-mono text-headline-md text-on-background tracking-tighter mb-1">$40.00</div>
+<span class="font-body-sm text-body-sm text-primary font-semibold">$3.33 / mo</span>
+</div>
+</div>
+</section>
+<!-- Features Manifest (Aisle Striping) -->
+<section class="border border-outline-variant rounded-DEFAULT overflow-hidden mt-2">
+<div class="bg-surface-container-high px-gutter py-2 border-b border-outline-variant flex justify-between items-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Premium Manifest</span>
+<span class="font-data-mono text-[10px] text-on-surface-variant tracking-widest">LOG-SYS-v2</span>
+</div>
+<ul class="flex flex-col font-body-sm text-body-sm text-on-background">
+<li class="flex items-center gap-3 px-gutter py-3 bg-surface-container-lowest border-b border-surface-variant">
+<span class="material-symbols-outlined text-primary text-[18px]">barcode_scanner</span>
+<span>Unlimited Barcode Scanning &amp; Auto-Categorization</span>
+</li>
+<li class="flex items-center gap-3 px-gutter py-3 bg-surface-container-low border-b border-surface-variant">
+<span class="material-symbols-outlined text-primary text-[18px]">sync_alt</span>
+<span>Multi-Location Household Sync (Up to 5 Users)</span>
+</li>
+<li class="flex items-center gap-3 px-gutter py-3 bg-surface-container-lowest">
+<span class="material-symbols-outlined text-primary text-[18px]">analytics</span>
+<span>Historical Waste Analysis &amp; ROI Tracking</span>
+</li>
+</ul>
+</section>
+<!-- Action Area -->
+<div class="pt-4 flex flex-col items-center gap-4">
+<button class="w-full bg-primary hover:bg-surface-tint text-on-primary font-data-mono text-data-mono py-4 px-6 rounded-lg transition-colors flex justify-center items-center gap-2">
+<span>INITIALIZE ANNUAL LOGISTICS</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+<p class="font-body-sm text-[12px] text-on-surface-variant text-center max-w-[400px]">
+                    Subscriptions auto-renew. Cancel anytime in your system settings. View our <a class="underline hover:text-primary" href="#">Terms of Service</a>.
+                </p>
+</div>
+</div>
+</main>
+</body></html>
