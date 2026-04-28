@@ -10,7 +10,7 @@ import type {
   RecipeIngredient,
   SwapSuggestion
 } from "@zeroshelf/shared";
-import { normalizeRecipeGoalTags, scoreGoalTagOverlap } from "@zeroshelf/shared";
+import { normalizeRecipeGoalTags } from "@zeroshelf/shared";
 
 import { defaultPreset } from "@/lib/defaults";
 import { supabase } from "@/lib/supabase";
@@ -89,6 +89,16 @@ type RecommendationContext = {
   eaterCount: number;
   inventoryIngredientIds: Set<string>;
   selectedIngredientIds: Set<string>;
+};
+
+type RecommendationRankRow = {
+  recipe_id: string;
+  ingredient_overlap_count: number | null;
+  inventory_overlap_count: number | null;
+  new_items_count: number | null;
+  compatibility_score: number | null;
+  fit_summary: string | null;
+  reason_json: CompatibilityReason[] | null;
 };
 
 type DraftRecipeRow = {
@@ -254,9 +264,9 @@ function buildReasons(params: {
     });
   } else if (params.overlapCount > 0) {
     reasons.push({
-      kind: "grocery_reuse",
-      title: "Grocery Reuse",
-      body: "Shares ingredients with recipes already in the draft, so fewer items get stranded after shopping."
+      kind: "ingredient_similarity",
+      title: "Same Grocery Base",
+      body: "Reuses ingredients already in the draft so the next recipe leans on the same grocery run."
     });
   }
 
@@ -427,51 +437,6 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
   return asArray<RecipeRow>(data).sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
 }
 
-async function fetchSelectableRecipeRows() {
-  const { data, error } = await supabase
-    .schema("catalog")
-    .from("recipes")
-    .select(
-      `
-      id,
-      title,
-      summary,
-      image_url,
-      source_url,
-      source_name,
-      source_category,
-      source_area,
-      servings_default,
-      prep_time_minutes,
-      cook_time_minutes,
-      total_time_minutes,
-      meal_role,
-      cuisine_tags,
-      dietary_tags,
-      dish_type_tags,
-      goal_tags,
-      max_repeat_uses,
-      meal_prep_score,
-      recipe_ingredients(
-        normalized_ingredient_id,
-        raw_text,
-        quantity_value,
-        quantity_unit,
-        normalized_quantity_base,
-        normalized_base_unit,
-        normalized_ingredients(display_name)
-      ),
-      recipe_sources!inner(status)
-    `
-    )
-    .eq("is_selectable", true)
-    .eq("recipe_sources.status", "active")
-    .returns<Array<RecipeRow & { recipe_sources: { status: string } }>>();
-
-  throwIfError(error, "Unable to load recipe catalog");
-  return asArray(data) as RecipeRow[];
-}
-
 function buildRecommendationContext(
   preset: PlannerPresetState,
   inventorySnapshot: InventorySnapshotState | null,
@@ -494,79 +459,87 @@ function buildRecommendationContext(
   };
 }
 
-function scoreCandidate(
-  row: RecipeRow,
-  preset: PlannerPresetState,
-  context: RecommendationContext
-) {
-  const ingredientIds = row.recipe_ingredients
-    .map((ingredient) => ingredient.normalized_ingredient_id)
-    .filter((value): value is string => Boolean(value));
-  const overlapCount = ingredientIds.filter((ingredientId) => context.selectedIngredientIds.has(ingredientId)).length;
-  const inventoryOverlapCount = ingredientIds.filter((ingredientId) => context.inventoryIngredientIds.has(ingredientId)).length;
-  const cuisineOverlap =
-    preset.cuisines.length === 0
-      ? 0
-      : asArray<string>(row.cuisine_tags).filter((tag) => preset.cuisines.includes(tag)).length / preset.cuisines.length;
-  const goalOverlap = scoreGoalTagOverlap(preset.goalTags, normalizeRecipeGoalTags(asArray<string>(row.goal_tags)));
-  const estimatedUses = estimateMealUses(row, preset.eaterCount);
-  const newItemsCount = ingredientIds.filter((ingredientId) => {
-    if (context.selectedIngredientIds.has(ingredientId) || context.inventoryIngredientIds.has(ingredientId)) {
-      return false;
-    }
-
-    const ingredient = row.recipe_ingredients.find((item) => item.normalized_ingredient_id === ingredientId);
-    const displayName = ingredient?.normalized_ingredients?.display_name ?? ingredient?.raw_text ?? "";
-    return !preset.baselineItems.some((item) => item.toLowerCase() === displayName.toLowerCase());
-  }).length;
-
-  const score =
-    overlapCount * 3 +
-    inventoryOverlapCount * 4 +
-    cuisineOverlap * 2 +
-    goalOverlap * 3 +
-    estimatedUses * 0.75 +
-    (row.meal_prep_score ?? 0) * 2 -
-    newItemsCount * 0.65;
-
-  return {
-    overlapCount,
-    inventoryOverlapCount,
-    newItemsCount,
-    score
-  };
+function uniqueText(values: Array<string | null | undefined>) {
+  return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
 }
 
-async function getSearchCandidateIds(selectedRecipes: Recipe[]) {
-  if (selectedRecipes.length === 0) {
-    return [];
+function buildIngredientSearchText(
+  selectedRows: RecipeRow[],
+  inventorySnapshot: InventorySnapshotState | null,
+  styleFallback: string
+) {
+  const ingredientTerms = uniqueText([
+    ...selectedRows.flatMap((row) =>
+      row.recipe_ingredients.map((ingredient) => ingredient.normalized_ingredients?.display_name ?? ingredient.raw_text)
+    ),
+    ...(inventorySnapshot?.displayNames ?? [])
+  ]);
+
+  return ingredientTerms.length > 0 ? ingredientTerms.join(", ") : styleFallback;
+}
+
+function buildStyleSearchText(selectedRows: RecipeRow[], preset: PlannerPresetState) {
+  return uniqueText([
+    preset.name,
+    ...preset.cuisines,
+    ...preset.goalTags,
+    ...preset.dietaryTags,
+    ...selectedRows.map((row) => row.title),
+    ...selectedRows.flatMap((row) => row.dish_type_tags ?? []),
+    ...selectedRows.flatMap((row) => row.goal_tags ?? []),
+    ...selectedRows.flatMap((row) => row.cuisine_tags ?? [])
+  ]).join(", ");
+}
+
+async function fetchRankedRecommendationRows(
+  draft: DraftState,
+  preset: PlannerPresetState,
+  inventorySnapshot: InventorySnapshotState | null,
+  selectedRows: RecipeRow[]
+) {
+  const styleQuery = buildStyleSearchText(selectedRows, preset);
+  const ingredientQuery = buildIngredientSearchText(selectedRows, inventorySnapshot, styleQuery);
+
+  const [ingredientEmbeddingResult, styleEmbeddingResult] = await Promise.all([
+    supabase.functions.invoke("query-embedding", {
+      body: { query: ingredientQuery }
+    }),
+    supabase.functions.invoke("query-embedding", {
+      body: { query: styleQuery }
+    })
+  ]);
+
+  if (ingredientEmbeddingResult.error) {
+    throw new Error(ingredientEmbeddingResult.error.message);
   }
 
-  const queryText = selectedRecipes
-    .map((recipe) => `${recipe.title}: ${recipe.ingredients.map((ingredient) => ingredient.name).join(", ")}`)
-    .join("\n");
+  if (styleEmbeddingResult.error) {
+    throw new Error(styleEmbeddingResult.error.message);
+  }
 
-  const { data: embeddingPayload, error: embeddingError } = await supabase.functions.invoke("query-embedding", {
-    body: { query: queryText }
+  const ingredientEmbedding = ingredientEmbeddingResult.data?.embedding;
+  const styleEmbedding = styleEmbeddingResult.data?.embedding;
+  if (!Array.isArray(ingredientEmbedding) || ingredientEmbedding.length === 0) {
+    return [] as RecommendationRankRow[];
+  }
+
+  if (!Array.isArray(styleEmbedding) || styleEmbedding.length === 0) {
+    return [] as RecommendationRankRow[];
+  }
+
+  const { data, error } = await supabase.rpc("rank_recipe_candidates", {
+    p_ingredient_query_embedding: ingredientEmbedding,
+    p_style_query_embedding: styleEmbedding,
+    p_selected_recipe_ids: draft.selectedRecipeIds,
+    p_inventory_ingredient_ids: inventorySnapshot?.ingredientIds ?? [],
+    p_baseline_items: preset.baselineItems,
+    p_cuisine_tags: preset.cuisines,
+    p_goal_tags: preset.goalTags,
+    p_match_count: 8
   });
 
-  if (embeddingError) {
-    throw new Error(embeddingError.message);
-  }
-
-  const embedding = embeddingPayload?.embedding;
-  if (!Array.isArray(embedding) || embedding.length === 0) {
-    return [];
-  }
-
-  const { data: matches, error: matchError } = await supabase.rpc("match_recipes", {
-    query_embedding: embedding,
-    match_count: 18
-  });
-
-  throwIfError(matchError, "Unable to search similar recipes");
-
-  return asArray<any>(matches).map((row) => row.recipe_id as string);
+  throwIfError(error, "Unable to rank recommendation candidates");
+  return asArray<RecommendationRankRow>(data);
 }
 
 export async function ensureUserEntitlement() {
@@ -810,54 +783,35 @@ export async function fetchRecommendations(
   draft: DraftState,
   preset: PlannerPresetState,
   inventorySnapshot: InventorySnapshotState | null,
-  selectedRecipes: Recipe[]
+  _selectedRecipes: Recipe[]
 ) {
-  const selectedIds = new Set(draft.selectedRecipeIds);
   const selectedRows = await fetchRecipeRowsByIds(draft.selectedRecipeIds);
   const context = buildRecommendationContext(preset, inventorySnapshot, selectedRows);
+  const rankedRows = await fetchRankedRecommendationRows(draft, preset, inventorySnapshot, selectedRows);
+  const recipeRows = await fetchRecipeRowsByIds(rankedRows.map((row) => row.recipe_id));
+  const rankLookup = new Map(rankedRows.map((row) => [row.recipe_id, row]));
 
-  const semanticIds = await getSearchCandidateIds(selectedRecipes);
-  const allRows = await fetchSelectableRecipeRows();
-  const ranked = allRows
-    .filter((row) => !selectedIds.has(row.id))
-    .filter((row) => {
-      if (preset.cuisines.length === 0) {
-        return true;
-      }
+  return recipeRows.map((row) => {
+    const rank = rankLookup.get(row.id);
+    const reasons = rank?.reason_json && rank.reason_json.length > 0
+      ? rank.reason_json
+      : buildReasons({
+          overlapCount: rank?.ingredient_overlap_count ?? 0,
+          inventoryOverlapCount: rank?.inventory_overlap_count ?? 0,
+          newItemsCount: rank?.new_items_count ?? 0,
+          estimatedMealUses: estimateMealUses(row, preset.eaterCount)
+        });
 
-      const cuisines = asArray<string>(row.cuisine_tags);
-      return cuisines.length === 0 || cuisines.some((tag) => preset.cuisines.includes(tag));
-    })
-    .map((row) => {
-      const score = scoreCandidate(row, preset, context);
-      const semanticBonus = semanticIds.includes(row.id) ? Math.max(3, 18 - semanticIds.indexOf(row.id)) : 0;
-      const reasons = buildReasons({
-        overlapCount: score.overlapCount,
-        inventoryOverlapCount: score.inventoryOverlapCount,
-        newItemsCount: score.newItemsCount,
-        estimatedMealUses: estimateMealUses(row, preset.eaterCount)
-      });
-
-      return {
-        row,
-        score: score.score + semanticBonus,
-        reasons,
-        newItemsCount: score.newItemsCount
-      };
-    })
-    .sort((left, right) => right.score - left.score)
-    .slice(0, 8);
-
-  return ranked.map(({ row, reasons, newItemsCount }) =>
-    mapRecipeRow(row, context, {
+    return mapRecipeRow(row, context, {
       reasons,
-      newItemsCount,
+      newItemsCount: rank?.new_items_count ?? undefined,
       fitSummary:
+        rank?.fit_summary ??
         row.summary ??
         reasons[0]?.body ??
         "Fits the current recipe draft and keeps the grocery set from drifting into waste-heavy territory."
-    })
-  );
+    });
+  });
 }
 
 export async function requestPlanCompletion(draftId: string, inventorySnapshotId?: string | null) {

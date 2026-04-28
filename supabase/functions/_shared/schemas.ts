@@ -10,7 +10,15 @@ export const compatibilityExplanationSchema = {
         properties: {
           kind: {
             type: "string",
-            enum: ["grocery_reuse", "meal_prep", "low_new_item_count", "premium_inventory_use"]
+            enum: [
+              "grocery_reuse",
+              "ingredient_similarity",
+              "complementary_variety",
+              "package_fit",
+              "meal_prep",
+              "low_new_item_count",
+              "premium_inventory_use"
+            ]
           },
           title: { type: "string" },
           body: { type: "string" }
@@ -171,7 +179,15 @@ export const completionSchema = {
               properties: {
                 kind: {
                   type: "string",
-                  enum: ["grocery_reuse", "meal_prep", "low_new_item_count", "premium_inventory_use"]
+                  enum: [
+                    "grocery_reuse",
+                    "ingredient_similarity",
+                    "complementary_variety",
+                    "package_fit",
+                    "meal_prep",
+                    "low_new_item_count",
+                    "premium_inventory_use"
+                  ]
                 },
                 title: { type: "string" },
                 body: { type: "string" }

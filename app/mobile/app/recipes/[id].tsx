@@ -8,6 +8,20 @@ import { Pill, PrimaryButton, SectionCard, SecondaryButton } from "@/components/
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
+function getReasonPalette(kind: string) {
+  if (kind === "ingredient_similarity" || kind === "package_fit" || kind === "premium_inventory_use") {
+    return {
+      backgroundColor: theme.colors.primarySoft,
+      labelColor: theme.colors.primary
+    };
+  }
+
+  return {
+    backgroundColor: theme.colors.warningSoft,
+    labelColor: theme.colors.warning
+  };
+}
+
 export default function RecipeDetailRoute() {
   const params = useLocalSearchParams<{ id: string }>();
   const { addRecipe, error, getRecipeById, isBusy, reportRecipeSource, reportedRecipeIds, selectedRecipeIds } = useAppState();
@@ -89,20 +103,22 @@ export default function RecipeDetailRoute() {
           <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
             Why This Fits Your Plan
           </Text>
-          {recipe.reasons.map((reason) => (
-            <View
-              key={reason.title}
-              style={{
-                backgroundColor: reason.kind === "meal_prep" ? theme.colors.primarySoft : theme.colors.warningSoft,
-                borderRadius: theme.radius.md,
-                gap: 6,
-                padding: theme.spacing.md
-              }}
-            >
+          {recipe.reasons.map((reason) => {
+            const palette = getReasonPalette(reason.kind);
+            return (
+              <View
+                key={reason.title}
+                style={{
+                  backgroundColor: palette.backgroundColor,
+                  borderRadius: theme.radius.md,
+                  gap: 6,
+                  padding: theme.spacing.md
+                }}
+              >
               <Text
                 selectable
                 style={{
-                  color: reason.kind === "meal_prep" ? theme.colors.primary : theme.colors.warning,
+                  color: palette.labelColor,
                   fontSize: 12,
                   fontWeight: "700",
                   letterSpacing: 1
@@ -113,8 +129,9 @@ export default function RecipeDetailRoute() {
               <Text selectable style={{ color: theme.colors.text, fontSize: 16, lineHeight: 24 }}>
                 {reason.body}
               </Text>
-            </View>
-          ))}
+              </View>
+            );
+          })}
         </SectionCard>
 
         <SectionCard>

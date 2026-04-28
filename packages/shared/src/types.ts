@@ -6,6 +6,9 @@ export type PantryStatus = "in_draft" | "required" | "baseline";
 
 export type CompatibilityKind =
   | "grocery_reuse"
+  | "ingredient_similarity"
+  | "complementary_variety"
+  | "package_fit"
   | "meal_prep"
   | "low_new_item_count"
   | "premium_inventory_use";

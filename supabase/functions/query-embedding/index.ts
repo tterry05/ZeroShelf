@@ -36,7 +36,7 @@ Deno.serve(async (request) => {
     }
   }
 
-  const { query, recipeId } = await request.json();
+  const { query, recipeId, embeddingKind } = await request.json();
 
   if ((!query || typeof query !== "string") && !recipeId) {
     return Response.json({ error: "query or recipeId is required" }, { status: 400 });
@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
     const { data: recipeRow, error: recipeError } = await supabase
       .schema("catalog")
       .from("recipes")
-      .select("embedding")
+      .select("embedding, ingredient_embedding")
       .eq("id", recipeId)
       .maybeSingle();
 
@@ -56,11 +56,24 @@ Deno.serve(async (request) => {
       return Response.json({ error: recipeError.message }, { status: 500 });
     }
 
-    if (recipeRow?.embedding) {
-      return Response.json({ embedding: recipeRow.embedding });
+    const storedEmbedding = embeddingKind === "ingredient" ? recipeRow?.ingredient_embedding : recipeRow?.embedding;
+    if (storedEmbedding) {
+      return Response.json({ embedding: storedEmbedding });
     }
 
-    const { data: recipeText, error: textError } = await supabase.rpc("format_recipe_embedding_text", {
+    const { data: recipeMeta, error: recipeMetaError } = await supabase
+      .schema("catalog")
+      .from("recipes")
+      .select("title")
+      .eq("id", recipeId)
+      .maybeSingle();
+
+    if (recipeMetaError || !recipeMeta?.title) {
+      return Response.json({ error: recipeMetaError?.message ?? "Recipe not found" }, { status: 404 });
+    }
+
+    const rpcName = embeddingKind === "ingredient" ? "format_recipe_ingredient_embedding_text" : "format_recipe_embedding_text";
+    const { data: recipeText, error: textError } = await supabase.rpc(rpcName, {
       p_recipe_id: recipeId
     });
 
@@ -68,10 +81,15 @@ Deno.serve(async (request) => {
       return Response.json({ error: textError?.message ?? "Recipe not found" }, { status: 404 });
     }
 
-    const embedding = await embedText(String(recipeText));
+    const embedding = await embedText(String(recipeText), {
+      taskType: "RETRIEVAL_DOCUMENT",
+      title: recipeMeta.title
+    });
     return Response.json({ embedding });
   }
 
-  const embedding = await embedText(formatSearchQuery(query));
+  const embedding = await embedText(formatSearchQuery(query), {
+    taskType: "RETRIEVAL_QUERY"
+  });
   return Response.json({ embedding });
 });

@@ -1,6 +1,7 @@
 export const compatibilityExplanationPrompt = [
   "You are ZeroShelf's explanation writer.",
   "Your job is to turn deterministic planner facts into short UI-safe reasons.",
+  "Prefer reasons that highlight ingredient reuse, complementary variety, and package fit when those facts are present.",
   "Use only facts provided in the input JSON.",
   "Never invent ingredients, quantities, time, prices, recipe names, or claims of zero waste.",
   "Prefer direct language over marketing language.",
@@ -45,7 +46,8 @@ export const completionPrompt = [
   "Only use recipe IDs that appear in the provided candidate list or selected list.",
   "Choose the smallest practical set of added recipes needed to reach the requested recipe count.",
   "Use goal tags, dish types, and source categories when they help preserve the user's browsing intent, but never force a weak match just because tags line up.",
-  "Prefer ingredient reuse, meal-prep friendliness, and pantry-aware cleanup when the facts support it.",
+  "Prefer recipes that keep the same grocery base while still adding enough variety that the plan does not feel repetitive.",
+  "Prefer ingredient reuse, complementary dish variety, package fit, meal-prep friendliness, and pantry-aware cleanup when the facts support it.",
   "Do not claim perfect zero waste unless the provided facts explicitly support it.",
   "Leftover disclosures must be honest and conservative.",
   "Swap suggestions are optional. Include them only when a reasonable repair is obvious from the provided recipes.",

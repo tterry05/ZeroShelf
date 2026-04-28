@@ -4,6 +4,17 @@ const backgroundModel = Deno.env.get("GEMINI_BACKGROUND_MODEL") ?? "gemini-3.1-f
 const embeddingModel = Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-001";
 const embeddingDimensions = Number(Deno.env.get("GEMINI_EMBEDDING_DIMENSIONS") ?? "768");
 
+export type GeminiEmbeddingTaskType =
+  | "TASK_TYPE_UNSPECIFIED"
+  | "RETRIEVAL_QUERY"
+  | "RETRIEVAL_DOCUMENT"
+  | "SEMANTIC_SIMILARITY"
+  | "CLASSIFICATION"
+  | "CLUSTERING"
+  | "QUESTION_ANSWERING"
+  | "FACT_VERIFICATION"
+  | "CODE_RETRIEVAL_QUERY";
+
 function assertApiKey() {
   if (!apiKey) {
     throw new Error("Missing GEMINI_API_KEY");
@@ -84,7 +95,13 @@ function normalizeVector(values: number[]) {
   return values.map((value) => value / magnitude);
 }
 
-export async function embedText(text: string): Promise<number[]> {
+export async function embedText(
+  text: string,
+  options?: {
+    taskType?: GeminiEmbeddingTaskType;
+    title?: string;
+  }
+): Promise<number[]> {
   assertApiKey();
 
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent`, {
@@ -97,7 +114,9 @@ export async function embedText(text: string): Promise<number[]> {
       content: {
         parts: [{ text }]
       },
-      output_dimensionality: embeddingDimensions
+      taskType: options?.taskType,
+      title: options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
+      outputDimensionality: embeddingDimensions
     })
   });
 

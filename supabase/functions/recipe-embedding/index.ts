@@ -32,28 +32,62 @@ Deno.serve(async (request) => {
     last_error: null
   });
 
-  const { data: recipeTextRow, error: textError } = await supabase.rpc("format_recipe_embedding_text", {
-    p_recipe_id: recipeId
-  });
+  const { data: recipeMeta, error: recipeMetaError } = await supabase
+    .schema("catalog")
+    .from("recipes")
+    .select("title")
+    .eq("id", recipeId)
+    .maybeSingle();
 
-  if (textError || !recipeTextRow) {
+  if (recipeMetaError || !recipeMeta?.title) {
     await supabase.schema("ops").from("recipe_embedding_jobs").update({
       status: "failed",
       attempt_count: nextAttempt,
-      last_error: textError?.message ?? "Recipe embedding text not found"
+      last_error: recipeMetaError?.message ?? "Recipe metadata not found"
     }).eq("recipe_id", recipeId);
 
-    return Response.json({ error: textError?.message ?? "Recipe embedding text not found" }, { status: 400 });
+    return Response.json({ error: recipeMetaError?.message ?? "Recipe metadata not found" }, { status: 400 });
   }
 
-  const embedding = await embedText(String(recipeTextRow));
+  const { data: recipeTextRow, error: textError } = await supabase.rpc("format_recipe_embedding_text", {
+    p_recipe_id: recipeId
+  });
+  const { data: ingredientTextRow, error: ingredientTextError } = await supabase.rpc("format_recipe_ingredient_embedding_text", {
+    p_recipe_id: recipeId
+  });
+
+  if (textError || ingredientTextError || !recipeTextRow || !ingredientTextRow) {
+    await supabase.schema("ops").from("recipe_embedding_jobs").update({
+      status: "failed",
+      attempt_count: nextAttempt,
+      last_error: textError?.message ?? ingredientTextError?.message ?? "Recipe embedding text not found"
+    }).eq("recipe_id", recipeId);
+
+    return Response.json(
+      { error: textError?.message ?? ingredientTextError?.message ?? "Recipe embedding text not found" },
+      { status: 400 }
+    );
+  }
+
+  const [embedding, ingredientEmbedding] = await Promise.all([
+    embedText(String(recipeTextRow), {
+      taskType: "RETRIEVAL_DOCUMENT",
+      title: recipeMeta.title
+    }),
+    embedText(String(ingredientTextRow), {
+      taskType: "RETRIEVAL_DOCUMENT",
+      title: recipeMeta.title
+    })
+  ]);
 
   const { error: updateError } = await supabase
     .schema("catalog")
     .from("recipes")
     .update({
       embedding,
-      embedding_updated_at: new Date().toISOString()
+      embedding_updated_at: new Date().toISOString(),
+      ingredient_embedding: ingredientEmbedding,
+      ingredient_embedding_updated_at: new Date().toISOString()
     })
     .eq("id", recipeId);
 
