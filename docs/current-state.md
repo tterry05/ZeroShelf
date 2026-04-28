@@ -98,20 +98,26 @@ Important product behavior:
 
 Implemented:
 
-- recipe search embeddings through Gemini
-- recipe vectors stored in Postgres with pgvector
-- `match_recipes` RPC for nearest-neighbor retrieval
-- deterministic reranking in the app layer for:
+- dual Gemini embeddings per recipe:
+  - `embedding` for overall recipe style / browse intent
+  - `ingredient_embedding` for ingredient-base similarity
+- vectors stored in Postgres with pgvector
+- `rank_recipe_candidates` RPC for canonical candidate ranking
+- deterministic ranking in Postgres for:
   - ingredient overlap
   - pantry overlap
+  - complementary dish variety
+  - package fit
   - cuisine fit
+  - goal-tag fit
   - new-item count
-  - estimated meal uses
+  - meal-prep value
+  - duplicate-meal penalty
 
 Important product behavior:
 
-- ZeroShelf is not showing random recipes
-- it is trying to surface recipes that work with what the user already selected
+- ZeroShelf is not just showing generic “similar” recipes
+- it is trying to surface recipes that use the same grocery base while still feeling like different meals
 
 ### 5. Recipe Detail
 
@@ -269,19 +275,47 @@ The app’s core logic comes from combining three things:
 
 ### 1. Vector Similarity
 
-Recipes are embedded and stored in Postgres. When the user has a draft, the app builds a semantic query from the selected recipes and retrieves similar recipe candidates.
+Recipes are embedded and stored in Postgres in two spaces:
 
-This is how ZeroShelf stays close to the user’s taste and ingredient pattern instead of jumping to unrelated ideas.
+- a style embedding for overall vibe, meal role, dish type, and browse intent
+- an ingredient embedding for the actual grocery base
 
-### 2. Structured Completion
+When the user has a draft, ZeroShelf generates both a style query and an ingredient query. Postgres then ranks candidates using both distances together instead of relying on one blended vector.
+
+This is how ZeroShelf stays close to the user’s taste and ingredient pattern without collapsing into near-duplicate meal picks.
+
+### 2. Canonical Compatibility Ranking
+
+The key ranking logic now lives in `rank_recipe_candidates`, not in the mobile app.
+
+That function explicitly rewards:
+
+- same core ingredients
+- different enough dish shape to keep the plan interesting
+- better retail package utilization
+- pantry overlap
+- meal-prep usefulness
+
+It also explicitly penalizes:
+
+- too many brand-new ingredients
+- recipes that are too close to what the user already picked
+
+This is the main product magic now:
+
+`same groceries, different meals, fewer stranded packages`
+
+### 3. Structured Completion
 
 The completion function sends Gemini a constrained JSON payload containing:
 
 - the preset
 - the selected recipes
-- the candidate recipes
+- the candidate recipes already ranked by the compatibility engine
 - pantry context
 - overlap signals
+- complementary-variety signals
+- package-fit signals
 - new-item signals
 
 Gemini returns:
@@ -295,7 +329,7 @@ Gemini returns:
 
 Then the backend validates and trims that output before saving it.
 
-### 3. Package-Aware Grocery Construction
+### 4. Package-Aware Grocery Construction
 
 After the final recipe set is known, the backend:
 
@@ -332,13 +366,15 @@ Validated locally:
 - Expo doctor
 - Supabase Edge Function TypeScript syntax check
 
+Validated against the linked Supabase project:
+
+- live database migration run
+- live Edge Function deployment
+
 ## What Has Not Been Fully Proven Live Yet
 
 Not fully proven end-to-end yet:
 
-- deployment against a real Supabase project
-- live database migration run
-- live function deployment
 - live OAuth redirect configuration
 - live pantry parsing against production Gemini credentials
 - live plan completion against a populated production recipe catalog

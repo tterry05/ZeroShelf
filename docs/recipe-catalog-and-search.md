@@ -170,10 +170,12 @@ The current repo already has the correct automation shape:
 1. insert or update recipes
 2. Postgres trigger enqueues embedding refresh work
 3. Edge Function calls Gemini embeddings
-4. vector is stored on `catalog.recipes.embedding`
-5. `match_recipes` returns ranked semantic matches
+4. vectors are stored on `catalog.recipes` in two columns:
+   - `embedding` for recipe style / browse intent
+   - `ingredient_embedding` for grocery-base similarity
+5. `rank_recipe_candidates` combines both spaces with deterministic scoring for ingredient reuse, complementary variety, and package fit
 
-For now, keep one embedding model across the whole catalog. Do not mix embedding spaces.
+Keep one embedding model across the whole catalog, but use two differently formatted inputs for two retrieval purposes.
 
 ## Search validation
 
@@ -188,7 +190,7 @@ npm run semantic-search:smoke
 What it does:
 
 - calls `query-embedding`
-- calls `match_recipes`
+- calls the vector search path
 - asserts expected titles appear in top results
 
 The current canned checks assume the seeded sample catalog.
@@ -205,10 +207,12 @@ Replace or extend the smoke queries with real catalog anchors such as:
 Acceptance criteria for the first live catalog:
 
 - every imported selectable recipe has a non-null `embedding`
+- every imported selectable recipe has a non-null `ingredient_embedding`
 - `embedding_updated_at` is populated
-- `match_recipes` returns active recipes only
+- `ingredient_embedding_updated_at` is populated
+- `rank_recipe_candidates` returns active recipes only
 - the top 5 results for a targeted query include at least 1 obvious semantic hit
-- broad queries do not collapse into one cuisine only
+- compatibility search can return recipes that share core ingredients without collapsing into near-duplicate dish types
 
 ## First implementation sequence
 
