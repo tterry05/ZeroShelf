@@ -2,6 +2,12 @@
 node_modules/
 app/mobile/.expo/
 app/mobile/.expo-shared/
+app/mobile/android/
+app/mobile/ios/
 supabase/.temp/
-artifacts/
+artifacts/*
+!artifacts/uat-report-*.md
 coverage/
+.agents/
+.expo-start.*.log
+.tmp*.sql

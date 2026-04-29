@@ -44,6 +44,10 @@ const appSessionId = Crypto.randomUUID();
 let currentScreenPath = "unknown";
 let logChain = Promise.resolve();
 let loggingEnabled = false;
+let agentLogSinkDisabled = false;
+let runtimeIssueSinkDisabled = false;
+let warnedAgentLogSink = false;
+let warnedRuntimeIssueSink = false;
 
 function nextId() {
   return Crypto.randomUUID();
@@ -125,6 +129,10 @@ function enqueue(task: () => Promise<void>) {
   logChain = logChain.catch(() => undefined).then(task);
 }
 
+function isPermissionError(message: string) {
+  return message.toLowerCase().includes("permission denied");
+}
+
 export function setAgentLoggingEnabled(enabled: boolean) {
   loggingEnabled = enabled;
 }
@@ -166,6 +174,13 @@ export function markScreen(path: string) {
 }
 
 export function logAgentEvent(event: AgentLogEvent) {
+  if (agentLogSinkDisabled) {
+    return {
+      spanId: nextId(),
+      traceId: event.traceId ?? nextId()
+    };
+  }
+
   const traceId = event.traceId ?? nextId();
   const spanId = event.spanId ?? nextId();
 
@@ -190,7 +205,16 @@ export function logAgentEvent(event: AgentLogEvent) {
     });
 
     if (error) {
-      console.warn("agent_log_failed", error.message);
+      if (isPermissionError(error.message)) {
+        agentLogSinkDisabled = true;
+      }
+
+      if (!warnedAgentLogSink) {
+        warnedAgentLogSink = true;
+        if (__DEV__) {
+          console.warn("agent_log_failed", error.message);
+        }
+      }
     }
   });
 
@@ -201,6 +225,10 @@ export function logAgentEvent(event: AgentLogEvent) {
 }
 
 export function reportRuntimeIssue(event: RuntimeIssueEvent) {
+  if (runtimeIssueSinkDisabled) {
+    return;
+  }
+
   enqueue(async () => {
     const { error } = await supabase.rpc("report_runtime_issue", {
       p_error: event.error ? sanitizeValue(serializeError(event.error)) : null,
@@ -219,7 +247,16 @@ export function reportRuntimeIssue(event: RuntimeIssueEvent) {
     });
 
     if (error) {
-      console.warn("runtime_issue_report_failed", error.message);
+      if (isPermissionError(error.message)) {
+        runtimeIssueSinkDisabled = true;
+      }
+
+      if (!warnedRuntimeIssueSink) {
+        warnedRuntimeIssueSink = true;
+        if (__DEV__) {
+          console.warn("runtime_issue_report_failed", error.message);
+        }
+      }
     }
   });
 }
