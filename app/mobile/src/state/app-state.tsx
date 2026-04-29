@@ -29,10 +29,12 @@ import {
   fetchDraftRecipes,
   fetchLatestInventorySnapshot,
   fetchLatestPreset,
+  fetchOnboardingOptions,
   fetchRecipeById,
   fetchRecommendations,
   fetchSourceReportCount,
   InventorySnapshotState,
+  OnboardingOptions,
   parseInventory,
   PlannerPresetState,
   removeRecipeFromDraft,
@@ -44,8 +46,15 @@ import {
   toggleTask
 } from "@/lib/api";
 import type { AgentTraceContext } from "@/lib/agent-logger";
-import { createTraceContext, logAgentEvent, logFallbackEvent, reportRuntimeIssue, runTraceStep } from "@/lib/agent-logger";
-import { defaultPreset } from "@/lib/defaults";
+import {
+  createTraceContext,
+  logAgentEvent,
+  logFallbackEvent,
+  reportRuntimeIssue,
+  runTraceStep,
+  setAgentLoggingEnabled
+} from "@/lib/agent-logger";
+import { cuisineOptions, defaultPreset, dietaryOptions, recipeGoalOptions } from "@/lib/defaults";
 import { revenueCatConfigured, supabase } from "@/lib/supabase";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -67,6 +76,7 @@ type AppStateValue = {
   isSignedIn: boolean;
   premium: boolean;
   revenueCatConfigured: boolean;
+  onboardingOptions: OnboardingOptions;
   preset: PlannerPresetState;
   recommendations: Recipe[];
   reportedRecipeIds: string[];
@@ -114,6 +124,7 @@ type AppStateSlice = {
   inventoryInput: string;
   inventorySnapshot: InventorySnapshotState | null;
   isRefreshing: boolean;
+  onboardingOptions: OnboardingOptions;
   preset: PlannerPresetState;
   recommendations: Recipe[];
   reportedRecipeIds: string[];
@@ -244,6 +255,11 @@ const initialState: AppStateSlice = {
   inventoryInput: "",
   inventorySnapshot: null,
   isRefreshing: false,
+  onboardingOptions: {
+    cuisines: [...cuisineOptions],
+    dietaryTags: [...dietaryOptions],
+    goalTags: recipeGoalOptions.map((option) => option.id)
+  },
   preset: resetPreset(),
   recommendations: [],
   reportedRecipeIds: [],
@@ -325,6 +341,9 @@ const appSlice = createSlice({
     },
     setIsRefreshing(state, action: PayloadAction<boolean>) {
       state.isRefreshing = action.payload;
+    },
+    setOnboardingOptions(state, action: PayloadAction<OnboardingOptions>) {
+      state.onboardingOptions = action.payload;
     },
     setPreset(state, action: PayloadAction<PlannerPresetState>) {
       state.preset = action.payload;
@@ -408,6 +427,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     inventoryInput,
     inventorySnapshot,
     isRefreshing,
+    onboardingOptions,
     preset,
     recommendations,
     reportedRecipeIds,
@@ -417,6 +437,14 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
   } = useSelector((state: RootState) => state.appState);
   const inventoryEditedRef = React.useRef(false);
   const presetDirtyRef = React.useRef(false);
+
+  const normalizeOnboardingOptions = React.useCallback((options: OnboardingOptions) => {
+    return {
+      cuisines: options.cuisines.length > 0 ? options.cuisines : [...cuisineOptions],
+      dietaryTags: options.dietaryTags.length > 0 ? options.dietaryTags : [...dietaryOptions],
+      goalTags: options.goalTags.length > 0 ? options.goalTags : recipeGoalOptions.map((option) => option.id)
+    } satisfies OnboardingOptions;
+  }, []);
 
   const applyActionError = React.useCallback(
     (trace: AgentTraceContext | undefined, errorValue: unknown, fallback: string, issueType: string) => {
@@ -467,10 +495,14 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
 
     try {
       const activeTrace = trace ?? createTraceContext("app.refresh", "ui.action", { userId: user.id });
-      const entitlementRow = await ensureUserEntitlement(activeTrace);
-      const latestPreset = await fetchLatestPreset(activeTrace);
+      const [entitlementRow, onboardingOptionRows, latestPreset] = await Promise.all([
+        ensureUserEntitlement(activeTrace),
+        fetchOnboardingOptions(activeTrace),
+        fetchLatestPreset(activeTrace)
+      ]);
 
       dispatch(appSlice.actions.setEntitlement(entitlementRow));
+      dispatch(appSlice.actions.setOnboardingOptions(normalizeOnboardingOptions(onboardingOptionRows)));
 
       if (!latestPreset) {
         if (!presetDirtyRef.current) {
@@ -599,7 +631,11 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     } finally {
       dispatch(appSlice.actions.setIsRefreshing(false));
     }
-  }, [applyActionError, dispatch, resetAppState, user]);
+  }, [applyActionError, dispatch, normalizeOnboardingOptions, resetAppState, user]);
+
+  React.useEffect(() => {
+    setAgentLoggingEnabled(Boolean(user));
+  }, [user]);
 
   React.useEffect(() => {
     let active = true;
@@ -1020,6 +1056,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       isSignedIn: Boolean(user),
       premium: premiumSummary.premium,
       revenueCatConfigured,
+      onboardingOptions,
       preset,
       recommendations,
       reportedRecipeIds,
@@ -1096,6 +1133,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       inventoryInput,
       inventorySnapshot,
       isRefreshing,
+      onboardingOptions,
       premiumSummary.freePlanUsed,
       premiumSummary.premium,
       preset,
@@ -1140,3 +1178,13 @@ export function useUserLabel() {
   const { user } = useAppState();
   return getGuestLabel(user);
 }
+
+export const __test__ = {
+  appSlice,
+  getGuestLabel,
+  initialState,
+  resetPreset,
+  summarizeForLog,
+  summarizeState,
+  toggleListItem
+};

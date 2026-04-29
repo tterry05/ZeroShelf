@@ -67,6 +67,48 @@ export function SectionCard({ children }: { children: React.ReactNode }) {
   );
 }
 
+export function OnboardingProgress({
+  currentStep,
+  label,
+  totalSteps
+}: {
+  currentStep: number;
+  label: string;
+  totalSteps: number;
+}) {
+  const progress = Math.min(Math.max(currentStep / totalSteps, 0), 1);
+
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
+          SETUP
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
+          {currentStep}/{totalSteps} {label.toUpperCase()}
+        </Text>
+      </View>
+      <View
+        style={{
+          backgroundColor: theme.colors.border,
+          borderRadius: 999,
+          height: 8,
+          overflow: "hidden"
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: theme.colors.primary,
+            borderRadius: 999,
+            height: "100%",
+            width: `${progress * 100}%`
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export function PrimaryButton({
   label,
   onPress,

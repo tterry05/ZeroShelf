@@ -1,17 +1,26 @@
-import { Stack, usePathname } from "expo-router";
+import { router, Stack, usePathname } from "expo-router";
 import React from "react";
 import { StatusBar } from "expo-status-bar";
 
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { markScreen } from "@/lib/agent-logger";
-import { AppStateProvider } from "@/state/app-state";
+import { AppStateProvider, useAppState } from "@/state/app-state";
 
 function NavigationTrace() {
   const pathname = usePathname();
+  const { authReady, isSignedIn } = useAppState();
 
   React.useEffect(() => {
     markScreen(pathname);
   }, [pathname]);
+
+  React.useEffect(() => {
+    if (!authReady || isSignedIn || pathname === "/") {
+      return;
+    }
+
+    router.replace("/");
+  }, [authReady, isSignedIn, pathname]);
 
   return null;
 }

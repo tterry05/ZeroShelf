@@ -1,4 +1,5 @@
 import { router, Stack } from "expo-router";
+import { Image } from "expo-image";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
@@ -31,15 +32,15 @@ export default function WelcomeRoute() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <View style={{ alignItems: "center", gap: theme.spacing.md }}>
-        <View
+        <Image
+          source={require("../assets/icon.png")}
           style={{
-            backgroundColor: theme.colors.text,
-            borderRadius: 16,
-            height: 70,
-            width: 70
+            borderRadius: 20,
+            height: 86,
+            width: 86
           }}
         />
-        <Text selectable style={{ color: theme.colors.text, fontSize: 42, fontWeight: "800", letterSpacing: -1.5 }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 42, fontWeight: "800", letterSpacing: 0 }}>
           ZeroShelf
         </Text>
         <Text selectable style={{ color: theme.colors.text, fontSize: 36, fontWeight: "700", textAlign: "center" }}>
@@ -61,20 +62,20 @@ export default function WelcomeRoute() {
 
       <View style={{ gap: theme.spacing.md }}>
         <PrimaryButton
-          label={isBusy ? "Starting Session..." : "Sign In With Google"}
+          label={!authReady ? "Checking Session..." : isBusy ? "Starting Session..." : "Sign In With Google"}
           onPress={() => {
             clearError();
             void signInWithGoogle();
           }}
-          disabled={isBusy}
+          disabled={!authReady || isBusy}
         />
         <SecondaryButton
-          label={isBusy ? "Please Wait" : "Continue As Guest"}
+          label={!authReady ? "Please Wait" : isBusy ? "Please Wait" : "Continue As Guest"}
           onPress={() => {
             clearError();
             void signInAsGuest();
           }}
-          disabled={isBusy}
+          disabled={!authReady || isBusy}
         />
       </View>
 

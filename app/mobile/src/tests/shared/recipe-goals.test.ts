@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeRecipeGoalTags, scoreGoalTagOverlap } from "./recipe-goals";
+import { normalizeRecipeGoalTags, scoreGoalTagOverlap } from "@/shared/recipe-goals";
 
 describe("normalizeRecipeGoalTags", () => {
   it("maps loose marketing phrases into canonical goal tags", () => {

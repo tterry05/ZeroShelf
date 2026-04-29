@@ -24,7 +24,7 @@
     "@reduxjs/toolkit": "^2.10.1",
     "@supabase/supabase-js": "^2.105.0",
     "aes-js": "^3.1.2",
-    "expo": "^55.0.0",
+    "expo": "~55.0.18",
     "expo-auth-session": "~55.0.15",
     "expo-constants": "~55.0.15",
     "expo-crypto": "~55.0.14",
@@ -41,9 +41,9 @@
     "react-native-get-random-values": "~1.11.0",
     "react-native-safe-area-context": "5.7.0",
     "react-native-screens": "4.24.0",
-    "react-redux": "^9.2.0",
     "react-native-url-polyfill": "^3.0.0",
-    "react-native-web": "^0.21.0"
+    "react-native-web": "^0.21.0",
+    "react-redux": "^9.2.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",

@@ -20,7 +20,7 @@ export async function readJson<T>(response: Response) {
   return (await response.json()) as T;
 }
 
-export function withEnv(values: Record<string, string>, action: () => Promise<void> | void) {
+export async function withEnv(values: Record<string, string>, action: () => Promise<void> | void) {
   const previous = new Map<string, string | undefined>();
   for (const [key, value] of Object.entries(values)) {
     previous.set(key, Deno.env.get(key));
@@ -28,7 +28,7 @@ export function withEnv(values: Record<string, string>, action: () => Promise<vo
   }
 
   try {
-    return action();
+    return await action();
   } finally {
     for (const [key, value] of previous.entries()) {
       if (value == null) {

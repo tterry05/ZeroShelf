@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { PrimaryButton, SectionCard } from "@/components/ui";
+import { OnboardingProgress, PrimaryButton, SectionCard } from "@/components/ui";
 import { baselineOptions, equipmentOptions } from "@/lib/defaults";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
@@ -49,9 +49,10 @@ export default function BaselineRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Kitchen Baseline" }} />
+      <OnboardingProgress currentStep={3} label="Kitchen" totalSteps={5} />
 
       <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: 0 }}>
           What Is Usually In Your Kitchen?
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 17, lineHeight: 25 }}>
@@ -60,7 +61,7 @@ export default function BaselineRoute() {
       </View>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Baseline Pantry
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md, justifyContent: "space-between" }}>
@@ -76,7 +77,7 @@ export default function BaselineRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Equipment
         </Text>
         <View style={{ gap: theme.spacing.sm }}>

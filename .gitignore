@@ -4,3 +4,4 @@ app/mobile/.expo/
 app/mobile/.expo-shared/
 supabase/.temp/
 artifacts/
+coverage/

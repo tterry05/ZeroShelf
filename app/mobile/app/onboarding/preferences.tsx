@@ -2,13 +2,14 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { PrimaryButton, Pill, SectionCard } from "@/components/ui";
-import { cuisineOptions, dietaryOptions, recipeGoalOptions } from "@/lib/defaults";
+import { OnboardingProgress, PrimaryButton, Pill, SectionCard } from "@/components/ui";
+import { recipeGoalOptions } from "@/lib/defaults";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
 export default function PreferencesRoute() {
-  const { error, preset, toggleCuisine, toggleDietaryTag, toggleGoalTag } = useAppState();
+  const { error, onboardingOptions, preset, toggleCuisine, toggleDietaryTag, toggleGoalTag } = useAppState();
+  const visibleGoalOptions = recipeGoalOptions.filter((option) => onboardingOptions.goalTags.includes(option.id));
 
   return (
     <ScrollView
@@ -20,9 +21,10 @@ export default function PreferencesRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Taste & Effort" }} />
+      <OnboardingProgress currentStep={1} label="Taste" totalSteps={5} />
 
       <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: 0 }}>
           Taste & Effort
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 17, lineHeight: 25 }}>
@@ -31,11 +33,11 @@ export default function PreferencesRoute() {
       </View>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Cuisines
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
-          {cuisineOptions.map((tag) => (
+          {onboardingOptions.cuisines.map((tag) => (
             <Pressable key={tag} onPress={() => toggleCuisine(tag)}>
               <Pill label={tag} active={preset.cuisines.includes(tag)} />
             </Pressable>
@@ -44,11 +46,11 @@ export default function PreferencesRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Dietary Boundaries
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
-          {dietaryOptions.map((tag) => (
+          {onboardingOptions.dietaryTags.map((tag) => (
             <Pressable key={tag} onPress={() => toggleDietaryTag(tag)}>
               <Pill label={tag} active={preset.dietaryTags.includes(tag)} />
             </Pressable>
@@ -57,14 +59,14 @@ export default function PreferencesRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Recipe Goals
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
           These tags steer recommendations toward the kinds of recipes people actually search for, like meal prep or protein-heavy picks.
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
-          {recipeGoalOptions.map((tag) => (
+          {visibleGoalOptions.map((tag) => (
             <Pressable key={tag.id} onPress={() => toggleGoalTag(tag.id)}>
               <Pill label={tag.label} active={preset.goalTags.includes(tag.id)} />
             </Pressable>
@@ -73,7 +75,7 @@ export default function PreferencesRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "700" }}>
           Planning Bias
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>

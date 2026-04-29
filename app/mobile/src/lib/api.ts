@@ -55,6 +55,12 @@ export interface CurrentPlanBundle {
   completedTaskIds: string[];
 }
 
+export interface OnboardingOptions {
+  cuisines: string[];
+  dietaryTags: string[];
+  goalTags: string[];
+}
+
 type RecipeRow = {
   id: string;
   title: string;
@@ -234,6 +240,21 @@ function throwIfError(error: { message: string } | null, fallback: string) {
   if (error) {
     throw new Error(error.message || fallback);
   }
+}
+
+function normalizeOptionList(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      value
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
 }
 
 function formatQuantity(value: number | null, unit: string | null, rawText: string) {
@@ -685,6 +706,27 @@ export async function ensureUserEntitlement(trace?: AgentTraceContext) {
         freeCompletedPlanLimit: row.free_completed_plan_limit,
         premiumCurrentPeriodEnd: row.premium_current_period_end
       } satisfies EntitlementState;
+    }
+  );
+}
+
+export async function fetchOnboardingOptions(trace?: AgentTraceContext) {
+  return runTraceStep(
+    {
+      eventName: "fetch_onboarding_options",
+      source: "api.rpc",
+      stage: "onboarding",
+      trace
+    },
+    async () => {
+      const { data, error } = await supabase.rpc("get_onboarding_options").maybeSingle();
+      throwIfError(error, "Unable to load onboarding options");
+
+      return {
+        cuisines: normalizeOptionList((data as any)?.cuisine_options),
+        dietaryTags: normalizeOptionList((data as any)?.dietary_options),
+        goalTags: normalizeOptionList((data as any)?.goal_tag_options)
+      } satisfies OnboardingOptions;
     }
   );
 }

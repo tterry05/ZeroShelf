@@ -43,6 +43,7 @@ type RuntimeIssueEvent = {
 const appSessionId = Crypto.randomUUID();
 let currentScreenPath = "unknown";
 let logChain = Promise.resolve();
+let loggingEnabled = false;
 
 function nextId() {
   return Crypto.randomUUID();
@@ -117,7 +118,15 @@ function serializeError(error: unknown) {
 }
 
 function enqueue(task: () => Promise<void>) {
+  if (!loggingEnabled) {
+    return;
+  }
+
   logChain = logChain.catch(() => undefined).then(task);
+}
+
+export function setAgentLoggingEnabled(enabled: boolean) {
+  loggingEnabled = enabled;
 }
 
 export function createTraceContext(action: string, source: string, payload?: unknown): AgentTraceContext {

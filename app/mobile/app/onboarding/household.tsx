@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, PrimaryButton, SectionCard } from "@/components/ui";
+import { Metric, OnboardingProgress, PrimaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -64,9 +64,10 @@ export default function HouseholdRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Household Setup" }} />
+      <OnboardingProgress currentStep={2} label="Plan Size" totalSteps={5} />
 
       <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: 0 }}>
           Define Your Plan Size
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 17, lineHeight: 25 }}>

@@ -1,15 +1,16 @@
 import { assertEquals } from "jsr:@std/assert";
 
 import { maybeUserId, requireServiceRoleInvocation, requireUserId } from "../_shared/auth.ts";
-import { jsonRequest } from "./_helpers.ts";
+import { jsonRequest, withEnv } from "./_helpers.ts";
 
-Deno.test("requireServiceRoleInvocation accepts exact service role token", () => {
+Deno.test("requireServiceRoleInvocation accepts exact service role token", async () => {
   const request = jsonRequest("http://localhost", {}, {
     headers: { Authorization: "Bearer service-role" }
   });
 
-  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-role");
-  requireServiceRoleInvocation(request);
+  await withEnv({ SUPABASE_SERVICE_ROLE_KEY: "service-role" }, () => {
+    requireServiceRoleInvocation(request);
+  });
 });
 
 Deno.test("requireUserId throws on missing Authorization", async () => {
