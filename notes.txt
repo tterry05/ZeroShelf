@@ -1,0 +1,23 @@
+From testing app, here are issues.
+
+On load, I do not like the loading screen, also I need you to make a better app icon lol use remotion project.
+like "catalog hosted mode meals waste lower" like that is gross we need something better
+
+Next, if I hit "continue as guest' it loads then refreshes page with 4 buttons now, it shows "active account session" card aswell as continue as guest and sign in, remove anything to do with active account sesison stuff like when they hti continue as guest they start onboarding flow, and if someone stops onboaridng and we lose their data before they make acocunt thats fine, I don't want this area in codebase to be super complex
+
+Whenever we hit a call stack error, we get no more logs even though the expo go app is still running, getting these errors after hitting coninue as guest
+Android Bundled 32754ms node_modules\expo-router\entry.js (1338 modules)
+ WARN  agent_log_failed {"event": {"actionKey": "appState/setIsRefreshing", "eventName": "redux_dispatch", "payload": {"keys": [Array], "kind": "object"}, "source": "redux", "stage": "state", "status": "info"}, "kind": "agent_log", "message": "permission denied for table agent_logs", "permissionDenied": true, "screenPath": "/", "sessionId": "38c3e8ab-c07e-4ac5-998a-0e1283226c69"}
+ WARN  runtime_issue_report_failed 
+
+Call Stack
+  throwIfError (app\mobile\src\lib\api.ts)
+  runTraceStep$argument_1 (app\mobile\src\lib\api.ts)
+  next (app\mobile\<native>)
+  asyncGeneratorStep (node_modules\@babel\runtime\helpers\asyncToGenerator.js)
+  _next (node_modules\@babel\runtime\helpers\asyncToGenerator.js)
+  tryCallOne (address at (app\mobile\InternalBytecode.js:1:1180)
+
+I'm trying to login with gogole, once I hit the "your signin back in..." and hti continue the page laods forever and we never return to the app, what do I need to double check in the configuration to make sure this is correct
+
+For current ingredients, allow a user to upload video and use gemini api to like use vision and try to find items they have, maybe make them confirm when its done, we also need to figure out hwo the current ingredients section works with presets, like I think no matter what I think each time we start a new cycle if they choose a reset we need to have them refill this. or maybe current ingredients is completly seperate from presets, yes lets do this, seperate it out and like in the onboarding be like "double check current ingredients"... and have them manage this somehwere else but let them mamange it from onboarding so they odn't have to restart

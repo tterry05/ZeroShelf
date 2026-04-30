@@ -133,6 +133,17 @@ function isPermissionError(message: string) {
   return message.toLowerCase().includes("permission denied");
 }
 
+function buildSinkFailureContext(kind: "agent_log" | "runtime_issue", message: string, event: AgentLogEvent | RuntimeIssueEvent) {
+  return sanitizeValue({
+    kind,
+    message,
+    permissionDenied: isPermissionError(message),
+    sessionId: appSessionId,
+    screenPath: currentScreenPath,
+    event
+  });
+}
+
 export function setAgentLoggingEnabled(enabled: boolean) {
   loggingEnabled = enabled;
   if (enabled) {
@@ -209,14 +220,10 @@ export function logAgentEvent(event: AgentLogEvent) {
     });
 
     if (error) {
-      if (isPermissionError(error.message)) {
-        agentLogSinkDisabled = true;
-      }
-
       if (!warnedAgentLogSink) {
         warnedAgentLogSink = true;
         if (__DEV__) {
-          console.warn("agent_log_failed", error.message);
+          console.warn("agent_log_failed", buildSinkFailureContext("agent_log", error.message, event));
         }
       }
     }
@@ -251,14 +258,10 @@ export function reportRuntimeIssue(event: RuntimeIssueEvent) {
     });
 
     if (error) {
-      if (isPermissionError(error.message)) {
-        runtimeIssueSinkDisabled = true;
-      }
-
       if (!warnedRuntimeIssueSink) {
         warnedRuntimeIssueSink = true;
         if (__DEV__) {
-          console.warn("runtime_issue_report_failed", error.message);
+          console.warn("runtime_issue_report_failed", buildSinkFailureContext("runtime_issue", error.message, event));
         }
       }
     }

@@ -2,7 +2,7 @@ project_id = "zeroshelf"
 
 [api]
 enabled = true
-schemas = ["public", "catalog", "planner", "billing"]
+schemas = ["public", "catalog", "planner", "billing", "ops"]
 extra_search_path = ["public", "extensions"]
 
 [db]

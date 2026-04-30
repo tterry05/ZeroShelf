@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
+import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -208,6 +208,25 @@ export default function HouseholdRoute() {
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
           Estimated energy requirement is stored as a planning hint. Adjust it if a doctor, dietitian, or fitness plan gives you a better target.
         </Text>
+        {preset.householdMembers.length === 0 ? (
+          <View
+            style={{
+              backgroundColor: theme.colors.surfaceMuted,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md,
+              borderWidth: 1,
+              gap: theme.spacing.sm,
+              padding: theme.spacing.md
+            }}
+          >
+            <Text selectable style={{ color: theme.colors.text, fontSize: 17, fontWeight: "900" }}>
+              Add Person
+            </Text>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+              Start by choosing the person type. Sex and appetite come next on the person card.
+            </Text>
+          </View>
+        ) : null}
         {preset.householdMembers.map((member, index) => (
           <View
             key={member.id}
@@ -280,7 +299,35 @@ export default function HouseholdRoute() {
             />
           </View>
         ))}
-        <SecondaryButton label="Add Another Person" onPress={addHouseholdMember} />
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 17, fontWeight: "900" }}>
+            Add Person
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+            {[
+              { label: "Adult", value: "adult" },
+              { label: "Teen", value: "teen" },
+              { label: "Child", value: "child" }
+            ].map((option) => (
+              <Pressable
+                key={option.value}
+                onPress={() => addHouseholdMember(option.value as "adult" | "teen" | "child")}
+                style={{
+                  alignItems: "center",
+                  backgroundColor: theme.colors.primary,
+                  borderRadius: theme.radius.md,
+                  flexGrow: 1,
+                  paddingHorizontal: theme.spacing.md,
+                  paddingVertical: 14
+                }}
+              >
+                <Text selectable style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
       </SectionCard>
 
       <PrimaryButton label="Next: Kitchen Baseline" onPress={() => router.push("/onboarding/baseline")} />

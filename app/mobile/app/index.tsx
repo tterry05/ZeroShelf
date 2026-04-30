@@ -5,11 +5,10 @@ import { ScrollView, Text, View } from "react-native";
 
 import { Metric, PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
-import { useAppState, useUserLabel } from "@/state/app-state";
+import { useAppState } from "@/state/app-state";
 
 export default function WelcomeRoute() {
   const { authReady, clearError, error, isBusy, isSignedIn, preset, signInAsGuest, signInWithGoogle, signOut } = useAppState();
-  const userLabel = useUserLabel();
 
   return (
     <ScrollView
@@ -49,17 +48,17 @@ export default function WelcomeRoute() {
           <Metric label="Waste" value="Lower" />
         </View>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
-          Already signed in sessions restore automatically. Use Account to sign out, or sign out below if an old session was restored.
+          Guest sessions are temporary. If the app restarts without a real account session, setup starts over.
         </Text>
       </SectionCard>
 
       {isSignedIn ? (
         <SectionCard>
           <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontWeight: "800" }}>
-            Restoring {userLabel}
+            Active account session
           </Text>
           <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
-            A cached session exists. Choose where to continue, or sign out if this is not the session you want.
+            Continue only if this is the account you want to use.
           </Text>
           <PrimaryButton
             label={preset.id ? "Continue To Planner" : "Continue Setup"}
@@ -78,7 +77,7 @@ export default function WelcomeRoute() {
 
       <View style={{ gap: theme.spacing.md }}>
         <PrimaryButton
-          label={!authReady ? "Checking Session..." : isBusy ? "Starting Session..." : "Sign In With Google"}
+          label={!authReady ? "Checking Session..." : isBusy ? "Starting Session..." : "Sign In / Create Account"}
           onPress={() => {
             clearError();
             void signInWithGoogle();

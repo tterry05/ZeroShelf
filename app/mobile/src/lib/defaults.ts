@@ -22,23 +22,14 @@ export const defaultPreset: PresetSummary = {
   name: "2-Week Routine",
   horizonDays: 14,
   targetRecipeCount: 8,
-  eaterCount: 1,
+  eaterCount: 0,
   appetiteProfile: "normal",
   mealTargets: {
     breakfast: { meals: 5, recipes: 3 },
     lunch: { meals: 7, recipes: 4 },
     dinner: { meals: 8, recipes: 5 }
   },
-  householdMembers: [
-    {
-      id: "adult-1",
-      label: "Adult 1",
-      ageGroup: "adult",
-      sex: "unspecified",
-      appetiteLevel: 3,
-      targetDailyEnergyKcal: 2200
-    }
-  ],
+  householdMembers: [],
   cuisines: [],
   dietaryTags: [],
   goalTags: [],

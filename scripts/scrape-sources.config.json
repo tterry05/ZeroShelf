@@ -1,0 +1,46 @@
+{
+  "defaults": {
+    "limit": 200,
+    "concurrency": 3,
+    "skip_ai": false,
+    "dry_run": false
+  },
+  "sources": [
+    {
+      "name": "Budget Bytes",
+      "key": "budgetbytes",
+      "mode": "sitemap",
+      "sitemap": "https://www.budgetbytes.com/sitemap_index.xml",
+      "limit": 250
+    },
+    {
+      "name": "Cookie and Kate",
+      "key": "cookieandkate",
+      "mode": "sitemap",
+      "sitemap": "https://cookieandkate.com/sitemap_index.xml",
+      "limit": 250
+    },
+    {
+      "name": "Simply Recipes",
+      "key": "simplyrecipes",
+      "mode": "sitemap",
+      "sitemap": "https://www.simplyrecipes.com/sitemap.xml",
+      "limit": 200
+    },
+    {
+      "name": "Serious Eats",
+      "key": "seriouseats",
+      "mode": "sitemap",
+      "sitemap": "https://www.seriouseats.com/sitemap.xml",
+      "limit": 150
+    },
+    {
+      "name": "BBC Good Food",
+      "key": "bbcgoodfood",
+      "mode": "sitemap",
+      "sitemap": "https://www.bbcgoodfood.com/sitemap.xml",
+      "limit": 150
+    }
+  ]
+}
+

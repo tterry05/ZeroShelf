@@ -6,7 +6,6 @@ import type {
 } from "@zeroshelf/shared";
 import { configureStore, createSlice, type Middleware, type PayloadAction } from "@reduxjs/toolkit";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
-import { makeRedirectUri } from "expo-auth-session";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Provider, useDispatch, useSelector } from "react-redux";
@@ -97,7 +96,7 @@ type AppStateValue = {
   reportRecipeSource: (recipeId: string) => Promise<void>;
   saveInventory: () => Promise<void>;
   savePreset: () => Promise<boolean>;
-  addHouseholdMember: () => void;
+  addHouseholdMember: (ageGroup: PlannerPresetState["householdMembers"][number]["ageGroup"]) => void;
   removeHouseholdMember: (memberId: string) => void;
   setEaterCount: (count: number) => void;
   setHorizonWeeks: (weeks: number) => void;
@@ -214,11 +213,15 @@ function getGuestLabel(user: User | null) {
     return "Guest User";
   }
 
-  if ((user as User & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous") {
+  if (isAnonymousUser(user)) {
     return "Guest User";
   }
 
   return user.email ?? "Signed In User";
+}
+
+function isAnonymousUser(user: User | null) {
+  return Boolean(user && ((user as User & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous"));
 }
 
 async function createSessionFromUrl(url: string) {
@@ -484,14 +487,14 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     [dispatch]
   );
 
-  const clearError = React.useCallback(() => {
-    dispatch(appSlice.actions.clearError());
-  }, [dispatch]);
-
   const resetAppState = React.useCallback(() => {
     dispatch(appSlice.actions.resetWorkspaceState());
     presetDirtyRef.current = false;
     inventoryEditedRef.current = false;
+  }, [dispatch]);
+
+  const clearError = React.useCallback(() => {
+    dispatch(appSlice.actions.clearError());
   }, [dispatch]);
 
   const refresh = React.useCallback(async (trace?: AgentTraceContext) => {
@@ -680,6 +683,14 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         status: sessionError ? "failed" : "info"
       });
 
+      if (isAnonymousUser(data.session?.user ?? null)) {
+        void supabase.auth.signOut();
+        resetAppState();
+        dispatch(appSlice.actions.setUser(null));
+        dispatch(appSlice.actions.setAuthReady(true));
+        return;
+      }
+
       dispatch(appSlice.actions.setUser(data.session?.user ?? null));
       dispatch(appSlice.actions.setAuthReady(true));
     });
@@ -711,7 +722,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       subscription.subscription.unsubscribe();
       urlSubscription.remove();
     };
-  }, [dispatch]);
+  }, [dispatch, resetAppState]);
 
   React.useEffect(() => {
     if (!authReady) {
@@ -767,9 +778,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           trace
         },
         async () => {
-          const redirectTo = makeRedirectUri({
-            scheme: "zeroshelf"
-          });
+          const redirectTo = process.env.EXPO_OS === "web" ? Linking.createURL("auth/callback") : "zeroshelf://auth/callback";
 
           const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: "google",
@@ -1087,7 +1096,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       planDetails: currentPlan?.finishedPlan ?? null,
       planSelectedRecipes: currentPlan?.selectedRecipes ?? [],
       planSystemRecipes: currentPlan?.systemRecipes ?? [],
-      addHouseholdMember() {
+      addHouseholdMember(ageGroup) {
         presetDirtyRef.current = true;
         const nextIndex = preset.householdMembers.length + 1;
         dispatch(
@@ -1097,7 +1106,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
               {
                 id: `member-${Date.now()}`,
                 label: `Person ${nextIndex}`,
-                ageGroup: "adult",
+                ageGroup,
                 sex: "unspecified",
                 appetiteLevel: 3,
                 targetDailyEnergyKcal: 2200
@@ -1140,12 +1149,19 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       },
       setMealTarget(meal, field, value) {
         presetDirtyRef.current = true;
+        const currentTarget = preset.mealTargets[meal];
+        const nextTarget = {
+          ...currentTarget,
+          [field]: Math.max(0, value)
+        };
+        if (field === "meals") {
+          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals - 1));
+        } else {
+          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals - 1));
+        }
         const nextMealTargets = {
           ...preset.mealTargets,
-          [meal]: {
-            ...preset.mealTargets[meal],
-            [field]: Math.max(0, value)
-          }
+          [meal]: nextTarget
         };
         const targetRecipeCount = Object.values(nextMealTargets).reduce((total, target) => total + target.recipes, 0);
         dispatch(appSlice.actions.patchPreset({ mealTargets: nextMealTargets, targetRecipeCount: Math.max(1, targetRecipeCount) }));

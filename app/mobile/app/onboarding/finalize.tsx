@@ -7,7 +7,9 @@ import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
 export default function FinalizePresetRoute() {
-  const { error, isBusy, preset, savePreset } = useAppState();
+  const { error, isBusy, preset, savePreset, signInWithGoogle, user } = useAppState();
+  const isGuest = Boolean(user && ((user as typeof user & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous"));
+  const needsPerson = preset.householdMembers.length === 0;
 
   return (
     <ScrollView
@@ -45,12 +47,27 @@ export default function FinalizePresetRoute() {
           Meals: {preset.mealTargets.breakfast.meals} breakfast, {preset.mealTargets.lunch.meals} lunch,{" "}
           {preset.mealTargets.dinner.meals} dinner.
         </Text>
+        {needsPerson ? (
+          <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>
+            Add at least one person before saving this setup.
+          </Text>
+        ) : null}
       </SectionCard>
 
       <PrimaryButton
-        label={isBusy ? "Saving Preset..." : "Create Account & Start Selecting"}
+        label={isBusy ? "Working..." : isGuest ? "Create Account To Start Selecting" : "Save Setup & Start Selecting"}
         onPress={() => {
           void (async () => {
+            if (isGuest) {
+              await signInWithGoogle();
+              return;
+            }
+
+            if (needsPerson) {
+              router.push("/onboarding/household");
+              return;
+            }
+
             const saved = await savePreset();
             if (saved) {
               router.replace("/planner");

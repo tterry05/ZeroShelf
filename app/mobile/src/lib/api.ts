@@ -835,7 +835,7 @@ export async function savePreset(preset: PlannerPresetState, trace?: AgentTraceC
           p_name: preset.name,
           p_horizon_days: preset.horizonDays,
           p_target_recipe_count: preset.targetRecipeCount,
-          p_eater_count: preset.eaterCount,
+          p_eater_count: Math.max(1, preset.householdMembers.length || preset.eaterCount),
           p_appetite_profile: preset.appetiteProfile,
           p_meal_targets: preset.mealTargets,
           p_household_members: preset.householdMembers,

@@ -86,7 +86,7 @@ begin
   end if;
 
   delete from planner.preset_baseline_items
-  where preset_id = next_preset_id;
+  where planner.preset_baseline_items.preset_id = next_preset_id;
 
   if array_length(coalesce(p_baseline_items, ARRAY[]::text[]), 1) is not null then
     insert into planner.preset_baseline_items (preset_id, item_name)
@@ -96,7 +96,7 @@ begin
   end if;
 
   delete from planner.preset_equipment
-  where preset_id = next_preset_id;
+  where planner.preset_equipment.preset_id = next_preset_id;
 
   if array_length(coalesce(p_equipment, ARRAY[]::text[]), 1) is not null then
     insert into planner.preset_equipment (preset_id, equipment_name)
@@ -105,8 +105,8 @@ begin
     where trim(equipment_name) <> '';
   end if;
 
-  select public.ensure_active_draft(next_preset_id, p_target_recipe_count) into draft_id;
-  preset_id := next_preset_id;
+  draft_id := public.ensure_active_draft(next_preset_id, p_target_recipe_count);
+  upsert_current_preset.preset_id := next_preset_id;
 
   return next;
 end;

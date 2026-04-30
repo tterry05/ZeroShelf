@@ -1,6 +1,6 @@
 # Recipe Import Runbook
 
-This is the current import path for ZeroShelf.
+This runbook is deprecated for MVP if TheMealDB quality is not acceptable. Use `docs/operations/scrape-import-runbook.md` for the scrape-based importer.
 
 The primary source is **TheMealDB**, replacing Punchfork because Punchfork is too expensive for this phase. TheMealDB gives ZeroShelf a free-at-point-of-access API with clear recipe ids, ingredients, measures, images, categories, areas, and instructions.
 

@@ -5,6 +5,8 @@ import * as SecureStore from "expo-secure-store";
 import { createClient, processLock } from "@supabase/supabase-js";
 import "react-native-url-polyfill/auto";
 
+import type { Database } from "@/lib/database.types";
+
 type RuntimeEnvConfig = {
   supabaseUrl: string | null;
   supabasePublishableKey: string | null;
@@ -84,7 +86,7 @@ const ExpoSecureStoreAdapter = {
   }
 };
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
+export const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
   auth: {
     storage: ExpoSecureStoreAdapter,
     autoRefreshToken: true,
