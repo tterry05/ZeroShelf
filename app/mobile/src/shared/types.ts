@@ -86,6 +86,19 @@ export interface PresetSummary {
   targetRecipeCount: number;
   eaterCount: number;
   appetiteProfile: "low" | "normal" | "high";
+  mealTargets: {
+    breakfast: { meals: number; recipes: number };
+    lunch: { meals: number; recipes: number };
+    dinner: { meals: number; recipes: number };
+  };
+  householdMembers: Array<{
+    id: string;
+    label: string;
+    ageGroup: "adult" | "teen" | "child";
+    sex: "female" | "male" | "unspecified";
+    appetiteLevel: 1 | 2 | 3 | 4 | 5;
+    targetDailyEnergyKcal: number;
+  }>;
   cuisines: string[];
   dietaryTags: string[];
   goalTags: RecipeGoalTag[];

@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { handler } from "../parse-inventory/index.ts";
-import * as auth from "../_shared/auth.ts";
-import * as gemini from "../_shared/gemini.ts";
+import { handler } from "../../../supabase/functions/parse-inventory/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
+import * as gemini from "../../../supabase/functions/_shared/gemini.ts";
 import { jsonRequest, readJson, stubModule } from "./_helpers.ts";
 
 Deno.test("parse-inventory returns 400 for missing rawText", async () => {
@@ -100,6 +100,33 @@ Deno.test("parse-inventory stores parsed items and completes snapshot", async ()
                 insert: async (rows: Array<unknown>) => {
                   insertedItems = rows.length;
                   return { error: null };
+                }
+              };
+            }
+
+            if (schemaName === "catalog" && tableName === "normalized_ingredients") {
+              return {
+                select() {
+                  return {
+                    eq() {
+                      return {
+                        limit() {
+                          return {
+                            maybeSingle: async () => ({ data: null, error: null })
+                          };
+                        }
+                      };
+                    },
+                    ilike() {
+                      return {
+                        limit() {
+                          return {
+                            maybeSingle: async () => ({ data: null, error: null })
+                          };
+                        }
+                      };
+                    }
+                  };
                 }
               };
             }

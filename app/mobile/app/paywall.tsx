@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
+import { PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -20,20 +20,14 @@ export default function PaywallRoute() {
     >
       <Stack.Screen options={{ title: "Premium" }} />
 
-      <SectionCard>
-        <Text selectable style={{ color: theme.colors.primary, fontSize: 13, fontWeight: "700", letterSpacing: 1 }}>
-          PREMIUM UPGRADE
-        </Text>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
-          Keep Completing Plans After The Free First One
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          Premium keeps the same recipe-picking flow but unlocks pantry-aware completions and removes the one-plan cap.
-        </Text>
-      </SectionCard>
+      <ScreenHeader
+        eyebrow="Premium Upgrade"
+        title="Keep completing plans after the free first one."
+        body="Premium keeps the same recipe-picking flow but unlocks pantry-aware completions and removes the one-plan cap."
+      />
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           What Premium Unlocks
         </Text>
         <View style={{ gap: 10 }}>

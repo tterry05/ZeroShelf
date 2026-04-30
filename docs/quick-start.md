@@ -50,7 +50,7 @@ You need real values for:
 - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
-- `THEMEALDB_API_KEY` or `PUNCHFORK_API_KEY` depending on import path
+- `THEMEALDB_API_KEY` when running recipe imports
 - RevenueCat public keys
 
 Full setup details live in:
@@ -63,8 +63,8 @@ npm run verify
 npm run db:push
 npm run deploy:functions
 npm run queue:drain
-npm run import:punchfork -- --limit 12 --per-query-limit 6 --min-rating 82
-npm run import:verify -- --source-key punchfork
+npm run import -- --limit 10
+npm run import:verify
 ```
 
 ## Mental Model

@@ -20,6 +20,15 @@ describe("api helpers", () => {
   it("formatQuantity normalizes numeric values", () => {
     expect(__test__.formatQuantity(2, "oz", "raw")).toBe("2 oz");
     expect(__test__.formatQuantity(2.4, "oz", "raw")).toBe("2.4 oz");
+    expect(__test__.formatQuantity(12.6, "oz", "raw")).toBe("13 oz");
+  });
+
+  it("asNumber/asString reject invalid values", () => {
+    expect(__test__.asNumber(2)).toBe(2);
+    expect(__test__.asNumber(Number.NaN)).toBeNull();
+    expect(__test__.asNumber("2")).toBeNull();
+    expect(__test__.asString("ok")).toBe("ok");
+    expect(__test__.asString(2)).toBeNull();
   });
 
   it("inferEffortLabel/Level map values correctly", () => {
@@ -41,6 +50,39 @@ describe("api helpers", () => {
     expect(reasons.some((reason) => reason.kind === "premium_inventory_use")).toBe(true);
     expect(reasons.some((reason) => reason.kind === "meal_prep")).toBe(true);
     expect(reasons.some((reason) => reason.kind === "low_new_item_count")).toBe(true);
+  });
+
+  it("buildReasons handles similar ingredients and many new items", () => {
+    const reasons = __test__.buildReasons({
+      overlapCount: 2,
+      inventoryOverlapCount: 0,
+      newItemsCount: 5,
+      estimatedMealUses: 1
+    });
+    expect(reasons.map((reason) => reason.kind)).toEqual(["ingredient_similarity"]);
+  });
+
+  it("mapPresetRow fills defaults and filters recipe goals", () => {
+    const preset = __test__.mapPresetRow({
+      id: "p1",
+      name: "Preset",
+      horizon_days: 3,
+      target_recipe_count: 2,
+      eater_count: 1,
+      appetite_profile: "light",
+      cuisines: null,
+      dietary_tags: ["vegetarian"],
+      goal_tags: ["meal-prep", "snacks"],
+      max_prep_minutes: null,
+      effort_level: 5,
+      preset_baseline_items: [{ item_name: "Salt" }],
+      preset_equipment: null
+    });
+
+    expect(preset.maxPrepMinutes).toBe(defaultPreset.maxPrepMinutes);
+    expect(preset.effortLabel).toBe("High");
+    expect(preset.goalTags).toEqual(["meal-prep"]);
+    expect(preset.equipment).toEqual([]);
   });
 
   it("parseInstructionSteps filters invalid entries", () => {

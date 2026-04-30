@@ -59,10 +59,39 @@ export function SectionCard({ children }: { children: React.ReactNode }) {
         borderRadius: theme.radius.md,
         borderWidth: 1,
         gap: theme.spacing.md,
-        padding: theme.spacing.md
+        padding: theme.spacing.md,
+        boxShadow: "0 1px 3px rgba(17, 24, 20, 0.06)"
       }}
     >
       {children}
+    </View>
+  );
+}
+
+export function ScreenHeader({
+  body,
+  eyebrow,
+  title
+}: {
+  body?: string;
+  eyebrow?: string;
+  title: string;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      {eyebrow ? (
+        <Text selectable style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>
+          {eyebrow.toUpperCase()}
+        </Text>
+      ) : null}
+      <Text selectable style={{ color: theme.colors.text, fontSize: 32, fontWeight: "800", letterSpacing: 0, lineHeight: 38 }}>
+        {title}
+      </Text>
+      {body ? (
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+          {body}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -136,8 +165,9 @@ export function PrimaryButton({
             : theme.colors.primary,
         borderRadius: theme.radius.md,
         opacity: disabled ? 0.65 : 1,
+        minHeight: 52,
         paddingHorizontal: theme.spacing.md,
-        paddingVertical: 16
+        paddingVertical: 14
       })}
     >
       <Text
@@ -146,7 +176,7 @@ export function PrimaryButton({
           color: "white",
           fontSize: 16,
           fontWeight: "700",
-          letterSpacing: 0.8
+          letterSpacing: 0
         }}
       >
         {label}
@@ -184,8 +214,9 @@ export function SecondaryButton({
         borderRadius: theme.radius.md,
         borderWidth: 1,
         opacity: disabled ? 0.65 : 1,
+        minHeight: 52,
         paddingHorizontal: theme.spacing.md,
-        paddingVertical: 16
+        paddingVertical: 14
       })}
     >
       <Text
@@ -194,7 +225,7 @@ export function SecondaryButton({
           color: theme.colors.text,
           fontSize: 16,
           fontWeight: "600",
-          letterSpacing: 0.5
+          letterSpacing: 0
         }}
       >
         {label}
@@ -345,7 +376,7 @@ export function RecipeCard({
               </Text>
               <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14 }}>
                 from {recipe.publisherName ?? recipe.sourceName}
-                {recipe.quality.ratingCount ? ` · ${formatCompactCount(recipe.quality.ratingCount)} ratings` : ""}
+                {recipe.quality.ratingCount ? ` | ${formatCompactCount(recipe.quality.ratingCount)} ratings` : ""}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {recipe.goalTags.slice(0, 2).map((tag) => (

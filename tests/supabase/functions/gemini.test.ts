@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert";
 
-import { callGeminiJson, embedText, embedTexts, formatSearchQuery } from "../_shared/gemini.ts";
+import { callGeminiJson, embedText, embedTexts, formatSearchQuery } from "../../../supabase/functions/_shared/gemini.ts";
 import { withEnv } from "./_helpers.ts";
 
 Deno.test("formatSearchQuery trims input", () => {

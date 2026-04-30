@@ -97,9 +97,22 @@ type AppStateValue = {
   reportRecipeSource: (recipeId: string) => Promise<void>;
   saveInventory: () => Promise<void>;
   savePreset: () => Promise<boolean>;
+  addHouseholdMember: () => void;
+  removeHouseholdMember: (memberId: string) => void;
   setEaterCount: (count: number) => void;
+  setHorizonWeeks: (weeks: number) => void;
   setInventoryInput: (value: string) => void;
+  setMealTarget: (
+    meal: keyof PlannerPresetState["mealTargets"],
+    field: keyof PlannerPresetState["mealTargets"]["breakfast"],
+    value: number
+  ) => void;
+  setMaxPrepMinutes: (minutes: number) => void;
   setTargetRecipeCount: (count: number) => void;
+  updateHouseholdMember: (
+    memberId: string,
+    patch: Partial<PlannerPresetState["householdMembers"][number]>
+  ) => void;
   signInAsGuest: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -240,6 +253,12 @@ function resetPreset() {
     goalTags: [...defaultPreset.goalTags],
     baselineItems: [...defaultPreset.baselineItems],
     equipment: [...defaultPreset.equipment],
+    householdMembers: defaultPreset.householdMembers.map((member) => ({ ...member })),
+    mealTargets: {
+      breakfast: { ...defaultPreset.mealTargets.breakfast },
+      lunch: { ...defaultPreset.mealTargets.lunch },
+      dinner: { ...defaultPreset.mealTargets.dinner }
+    },
     id: null
   } satisfies PlannerPresetState;
 }
@@ -1068,6 +1087,26 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       planDetails: currentPlan?.finishedPlan ?? null,
       planSelectedRecipes: currentPlan?.selectedRecipes ?? [],
       planSystemRecipes: currentPlan?.systemRecipes ?? [],
+      addHouseholdMember() {
+        presetDirtyRef.current = true;
+        const nextIndex = preset.householdMembers.length + 1;
+        dispatch(
+          appSlice.actions.patchPreset({
+            householdMembers: [
+              ...preset.householdMembers,
+              {
+                id: `member-${Date.now()}`,
+                label: `Person ${nextIndex}`,
+                ageGroup: "adult",
+                sex: "unspecified",
+                appetiteLevel: 3,
+                targetDailyEnergyKcal: 2200
+              }
+            ],
+            eaterCount: preset.householdMembers.length + 1
+          })
+        );
+      },
       addRecipe,
       clearError,
       completePlan: completePlanAction,
@@ -1077,17 +1116,62 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       reportRecipeSource: reportRecipe,
       saveInventory: saveInventoryState,
       savePreset: savePresetState,
+      removeHouseholdMember(memberId) {
+        presetDirtyRef.current = true;
+        const nextMembers = preset.householdMembers.filter((member) => member.id !== memberId);
+        dispatch(
+          appSlice.actions.patchPreset({
+            householdMembers: nextMembers,
+            eaterCount: Math.max(1, nextMembers.length)
+          })
+        );
+      },
       setEaterCount(count) {
         presetDirtyRef.current = true;
         dispatch(appSlice.actions.patchPreset({ eaterCount: Math.max(1, count) }));
+      },
+      setHorizonWeeks(weeks) {
+        presetDirtyRef.current = true;
+        dispatch(appSlice.actions.patchPreset({ horizonDays: Math.max(1, Math.min(4, weeks)) * 7 }));
       },
       setInventoryInput(value) {
         inventoryEditedRef.current = true;
         dispatch(appSlice.actions.setInventoryInput(value));
       },
+      setMealTarget(meal, field, value) {
+        presetDirtyRef.current = true;
+        const nextMealTargets = {
+          ...preset.mealTargets,
+          [meal]: {
+            ...preset.mealTargets[meal],
+            [field]: Math.max(0, value)
+          }
+        };
+        const targetRecipeCount = Object.values(nextMealTargets).reduce((total, target) => total + target.recipes, 0);
+        dispatch(appSlice.actions.patchPreset({ mealTargets: nextMealTargets, targetRecipeCount: Math.max(1, targetRecipeCount) }));
+      },
+      setMaxPrepMinutes(minutes) {
+        presetDirtyRef.current = true;
+        dispatch(appSlice.actions.patchPreset({ maxPrepMinutes: Math.max(10, Math.min(180, minutes)) }));
+      },
       setTargetRecipeCount(count) {
         presetDirtyRef.current = true;
         dispatch(appSlice.actions.patchPreset({ targetRecipeCount: Math.max(1, count) }));
+      },
+      updateHouseholdMember(memberId, patch) {
+        presetDirtyRef.current = true;
+        dispatch(
+          appSlice.actions.patchPreset({
+            householdMembers: preset.householdMembers.map((member) =>
+              member.id === memberId
+                ? {
+                    ...member,
+                    ...patch
+                  }
+                : member
+            )
+          })
+        );
       },
       signInAsGuest,
       signInWithGoogle,

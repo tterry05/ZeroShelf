@@ -8,7 +8,19 @@ function getEnv(name: string) {
   return value;
 }
 
+function getTestStub<T extends (...args: any[]) => any>(name: string) {
+  const stubs = (globalThis as typeof globalThis & {
+    __zeroshelfTestStubs?: Map<string, unknown>;
+  }).__zeroshelfTestStubs;
+  return stubs?.get(name) as T | undefined;
+}
+
 export function createServiceClient() {
+  const stub = getTestStub<typeof createServiceClient>("createServiceClient");
+  if (stub) {
+    return stub();
+  }
+
   return createClient(getEnv("SUPABASE_URL"), getEnv("SUPABASE_SERVICE_ROLE_KEY"));
 }
 
@@ -22,6 +34,11 @@ function getAuthorizationHeader(request: Request) {
 }
 
 export async function requireUserId(request: Request) {
+  const stub = getTestStub<typeof requireUserId>("requireUserId");
+  if (stub) {
+    return await stub(request);
+  }
+
   const authorization = getAuthorizationHeader(request);
 
   const client = createClient(getEnv("SUPABASE_URL"), getEnv("SUPABASE_ANON_KEY"), {
@@ -41,6 +58,11 @@ export async function requireUserId(request: Request) {
 }
 
 export function requireServiceRoleInvocation(request: Request) {
+  const stub = getTestStub<typeof requireServiceRoleInvocation>("requireServiceRoleInvocation");
+  if (stub) {
+    return stub(request);
+  }
+
   const authorization = getAuthorizationHeader(request);
   const expectedAuthorization = `Bearer ${getEnv("SUPABASE_SERVICE_ROLE_KEY")}`;
   if (authorization !== expectedAuthorization) {

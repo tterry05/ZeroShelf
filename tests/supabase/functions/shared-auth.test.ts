@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { maybeUserId, requireServiceRoleInvocation, requireUserId } from "../_shared/auth.ts";
+import { maybeUserId, requireServiceRoleInvocation, requireUserId } from "../../../supabase/functions/_shared/auth.ts";
 import { jsonRequest, withEnv } from "./_helpers.ts";
 
 Deno.test("requireServiceRoleInvocation accepts exact service role token", async () => {

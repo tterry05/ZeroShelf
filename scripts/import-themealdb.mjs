@@ -118,16 +118,18 @@ const THEMEALDB_API_KEY = String(FLAGS["themealdb-key"] ?? FLAGS.key ?? resolveE
 const MAX_RECIPES = FLAGS.limit ? Number(FLAGS.limit) : null;
 const CATEGORY_FILTER = FLAGS.category ? String(FLAGS.category).trim() : null;
 const AREA_FILTER = FLAGS.area ? String(FLAGS.area).trim() : null;
-const CONCURRENCY = Math.max(1, Number(FLAGS.concurrency ?? resolveEnv("THEMEALDB_IMPORT_CONCURRENCY") ?? 2));
+const INGREDIENT_FILTER = FLAGS.ingredient ? String(FLAGS.ingredient).trim() : null;
 const INCLUDE_DESSERTS = Boolean(FLAGS["include-desserts"]);
 const INCLUDE_BREAKFAST = Boolean(FLAGS["include-breakfast"]);
 const DRY_RUN = Boolean(FLAGS["dry-run"]);
 const SKIP_AI = Boolean(FLAGS["skip-ai"]);
 const SKIP_EMBEDDINGS = Boolean(FLAGS["skip-embeddings"]);
+const REPAIR_PARTIALS_ONLY = Boolean(FLAGS["repair-partials-only"]);
 const DRAIN_EMBEDDINGS = !SKIP_EMBEDDINGS && !Boolean(FLAGS["no-drain-embeddings"]);
 const EMBEDDING_DRAIN_MAX_RUNS = Math.max(1, Number(FLAGS["embedding-drain-max-runs"] ?? 120));
 const EMBEDDING_DRAIN_MAX_JOBS = Math.max(1, Number(FLAGS["embedding-drain-max-jobs"] ?? 12));
 const EMBEDDING_DRAIN_SLEEP_MS = Math.max(0, Number(FLAGS["embedding-drain-sleep-ms"] ?? 400));
+let importAuditAvailable = true;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: {
@@ -163,6 +165,13 @@ function cleanText(value) {
   return String(value ?? "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function cleanLines(value) {
+  return String(value ?? "")
+    .split(/\r?\n+/)
+    .map((line) => cleanText(line))
+    .filter(Boolean);
 }
 
 function unique(values) {
@@ -536,14 +545,27 @@ async function callInternalFunction(name, body) {
 }
 
 async function fetchMealIndex() {
+  const indexSets = [];
+
+  if (INGREDIENT_FILTER) {
+    const data = await theMealDbFetch("filter.php", { i: INGREDIENT_FILTER });
+    indexSets.push(data.meals ?? []);
+  }
+
   if (CATEGORY_FILTER) {
     const data = await theMealDbFetch("filter.php", { c: CATEGORY_FILTER });
-    return data.meals ?? [];
+    indexSets.push(data.meals ?? []);
   }
 
   if (AREA_FILTER) {
     const data = await theMealDbFetch("filter.php", { a: AREA_FILTER });
-    return data.meals ?? [];
+    indexSets.push(data.meals ?? []);
+  }
+
+  if (indexSets.length > 0) {
+    const [firstSet, ...restSets] = indexSets;
+    const allowedIds = restSets.map((rows) => new Set(rows.map((row) => String(row.idMeal))));
+    return firstSet.filter((row) => allowedIds.every((ids) => ids.has(String(row.idMeal))));
   }
 
   const categoriesResponse = await theMealDbFetch("list.php", { c: "list" });
@@ -567,22 +589,6 @@ async function fetchMealIndex() {
 async function fetchMealDetails(mealId) {
   const data = await theMealDbFetch("lookup.php", { i: mealId });
   return Array.isArray(data.meals) ? data.meals[0] ?? null : null;
-}
-
-async function mapWithConcurrency(items, concurrency, worker) {
-  const results = new Array(items.length);
-  let cursor = 0;
-
-  async function next() {
-    while (cursor < items.length) {
-      const currentIndex = cursor;
-      cursor += 1;
-      results[currentIndex] = await worker(items[currentIndex], currentIndex);
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => next()));
-  return results;
 }
 
 function mergeNormalizedMeal(meal, ingredientPairs, aiPayload, sourceUrl) {
@@ -636,7 +642,56 @@ function mergeNormalizedMeal(meal, ingredientPairs, aiPayload, sourceUrl) {
     dietaryTags: unique((aiPayload?.dietary_tags ?? []).map((tag) => cleanText(tag).toLowerCase())),
     dishTypeTags,
     goalTags,
-    equipmentTags: unique((aiPayload?.equipment_tags ?? []).map((tag) => cleanText(tag).toLowerCase()))
+    equipmentTags: unique((aiPayload?.equipment_tags ?? []).map((tag) => cleanText(tag).toLowerCase())),
+    hostedContentStatus: "hosted_snapshot",
+    qualityScore: inferQualityScore({ ingredientPairs, instructions: meal.strInstructions, imageUrl: meal.strMealThumb }),
+    qualityScoreSource: "themealdb_heuristic",
+    content: buildRecipeContent(meal, ingredientPairs, aiPayload)
+  };
+}
+
+function inferQualityScore({ ingredientPairs, instructions, imageUrl }) {
+  let score = 58;
+  if (ingredientPairs.length >= 5) score += 8;
+  if (ingredientPairs.length >= 8) score += 5;
+  if (cleanText(instructions).length >= 500) score += 12;
+  if (cleanText(instructions).length >= 1000) score += 5;
+  if (cleanText(imageUrl)) score += 6;
+  return Number(clamp(score, 45, 86).toFixed(4));
+}
+
+function buildRecipeContent(meal, ingredientPairs, aiPayload) {
+  const instructionSteps = cleanLines(meal.strInstructions)
+    .flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/))
+    .map((line) => cleanText(line))
+    .filter((line) => line.length >= 8);
+
+  const sourceArea = cleanText(meal.strArea);
+  const sourceCategory = cleanText(meal.strCategory);
+
+  return {
+    contentSource: "themealdb_api",
+    authorName: "TheMealDB",
+    attributionText: sourceArea && sourceCategory ? `${sourceArea} ${sourceCategory} recipe from TheMealDB` : "Recipe data from TheMealDB",
+    yieldText: typeof aiPayload?.servings_default === "number" ? `${aiPayload.servings_default} servings` : null,
+    timeText: typeof aiPayload?.total_time_minutes === "number" ? `${aiPayload.total_time_minutes} minutes` : null,
+    heroDescription: cleanText(aiPayload?.summary) || fallbackSummary(meal.strInstructions),
+    ingredientGroups: [
+      {
+        name: "Ingredients",
+        items: ingredientPairs.map((pair) => pair.rawText)
+      }
+    ],
+    instructions: instructionSteps,
+    equipment: unique((aiPayload?.equipment_tags ?? []).map((tag) => cleanText(tag).toLowerCase())),
+    storageNotes: null,
+    rawSchema: {
+      source: "themealdb",
+      meal_id: String(meal.idMeal),
+      category: sourceCategory || null,
+      area: sourceArea || null,
+      tags: cleanText(meal.strTags) ? cleanText(meal.strTags).split(",").map((tag) => cleanText(tag)).filter(Boolean) : []
+    }
   };
 }
 
@@ -738,6 +793,9 @@ async function upsertRecipeRow(sourceId, normalizedMeal, existingRecipeId) {
     dish_type_tags: normalizedMeal.dishTypeTags,
     goal_tags: normalizedMeal.goalTags,
     equipment_tags: normalizedMeal.equipmentTags,
+    quality_score: normalizedMeal.qualityScore,
+    quality_score_source: normalizedMeal.qualityScoreSource,
+    hosted_content_status: normalizedMeal.hostedContentStatus,
     is_selectable: true
   };
 
@@ -769,6 +827,34 @@ async function upsertRecipeRow(sourceId, normalizedMeal, existingRecipeId) {
   }
 
   return { id: data.id, status: "imported" };
+}
+
+async function upsertRecipeContent(recipeId, normalizedMeal) {
+  const payload = {
+    recipe_id: recipeId,
+    content_status: normalizedMeal.hostedContentStatus,
+    content_source: normalizedMeal.content.contentSource,
+    author_name: normalizedMeal.content.authorName,
+    attribution_text: normalizedMeal.content.attributionText,
+    yield_text: normalizedMeal.content.yieldText,
+    time_text: normalizedMeal.content.timeText,
+    hero_description: normalizedMeal.content.heroDescription,
+    ingredient_groups: normalizedMeal.content.ingredientGroups,
+    instruction_steps: normalizedMeal.content.instructions,
+    equipment_items: normalizedMeal.content.equipment,
+    storage_notes: normalizedMeal.content.storageNotes,
+    raw_schema: normalizedMeal.content.rawSchema,
+    fetched_at: new Date().toISOString()
+  };
+
+  const { error } = await supabase
+    .schema("catalog")
+    .from("recipe_contents")
+    .upsert(payload, { onConflict: "recipe_id" });
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 async function replaceRecipeIngredients(recipeId, ingredientPairs, ingredientCache) {
@@ -815,11 +901,15 @@ async function replaceRecipeIngredients(recipeId, ingredientPairs, ingredientCac
   }
 }
 
-async function fetchExistingRecipeId(sourceUrl) {
+async function fetchExistingRecipe(sourceUrl) {
   const { data, error } = await supabase
     .schema("catalog")
     .from("recipes")
-    .select("id")
+    .select(`
+      id,
+      recipe_ingredients(id),
+      recipe_contents(recipe_id)
+    `)
     .eq("source_url", sourceUrl)
     .maybeSingle();
 
@@ -827,11 +917,21 @@ async function fetchExistingRecipeId(sourceUrl) {
     throw new Error(error.message);
   }
 
-  return data?.id ?? null;
+  if (!data) {
+    return null;
+  }
+
+  const ingredientCount = Array.isArray(data.recipe_ingredients) ? data.recipe_ingredients.length : 0;
+  const hasContent = Array.isArray(data.recipe_contents) ? data.recipe_contents.length > 0 : Boolean(data.recipe_contents);
+
+  return {
+    id: data.id,
+    isComplete: ingredientCount > 0 && hasContent
+  };
 }
 
 async function createImportRun(configJson) {
-  if (DRY_RUN) {
+  if (DRY_RUN || !importAuditAvailable) {
     return null;
   }
 
@@ -848,6 +948,12 @@ async function createImportRun(configJson) {
     .select("id")
     .single();
 
+  if (error?.message === "Invalid schema: ops") {
+    importAuditAvailable = false;
+    log("Import audit disabled because the ops schema is not exposed through Supabase PostgREST");
+    return null;
+  }
+
   if (error || !data) {
     throw new Error(error?.message ?? "Unable to create import run");
   }
@@ -856,7 +962,7 @@ async function createImportRun(configJson) {
 }
 
 async function logImportItem(runId, payload) {
-  if (!runId || DRY_RUN) {
+  if (!runId || DRY_RUN || !importAuditAvailable) {
     return;
   }
 
@@ -867,7 +973,7 @@ async function logImportItem(runId, payload) {
 }
 
 async function finalizeImportRun(runId, status, statsJson, notes = null) {
-  if (!runId || DRY_RUN) {
+  if (!runId || DRY_RUN || !importAuditAvailable) {
     return;
   }
 
@@ -914,6 +1020,27 @@ async function processMeal(meal, runId, ingredientCache) {
   }
 
   const sourceUrl = resolveMealSourceUrl(meal);
+  
+  const existingRecipe = await fetchExistingRecipe(sourceUrl);
+  if (existingRecipe?.isComplete) {
+    const reason = "Recipe already exists";
+    await logImportItem(runId, {
+      run_id: runId,
+      external_recipe_id: String(meal.idMeal),
+      source_url: sourceUrl,
+      recipe_title: meal.strMeal,
+      status: "skipped",
+      notes: reason,
+      payload_json: meal
+    });
+    return { status: "skipped", reason, title: meal.strMeal };
+  }
+
+  if (!existingRecipe && REPAIR_PARTIALS_ONLY) {
+    const reason = "No partial existing recipe to repair";
+    return { status: "skipped", reason, title: meal.strMeal };
+  }
+
   const sourceName = resolveSourceName(sourceUrl);
   const normalizationInput = buildNormalizationInput(meal, ingredientPairs, sourceUrl);
   let aiPayload = null;
@@ -941,8 +1068,8 @@ async function processMeal(meal, runId, ingredientCache) {
   }
 
   const sourceId = await upsertRecipeSource(sourceUrl, normalizedMeal.sourceName);
-  const existingRecipeId = await fetchExistingRecipeId(sourceUrl);
-  const recipeResult = await upsertRecipeRow(sourceId, normalizedMeal, existingRecipeId);
+  const recipeResult = await upsertRecipeRow(sourceId, normalizedMeal, existingRecipe?.id ?? null);
+  await upsertRecipeContent(recipeResult.id, normalizedMeal);
   await replaceRecipeIngredients(recipeResult.id, ingredientPairs, ingredientCache);
 
   await logImportItem(runId, {
@@ -972,13 +1099,14 @@ async function main() {
     themealdb_api_key_suffix: THEMEALDB_API_KEY === "1" ? "1" : `***${THEMEALDB_API_KEY.slice(-4)}`,
     category: CATEGORY_FILTER,
     area: AREA_FILTER,
+    ingredient: INGREDIENT_FILTER,
     limit: MAX_RECIPES,
-    concurrency: CONCURRENCY,
     include_desserts: INCLUDE_DESSERTS,
     include_breakfast: INCLUDE_BREAKFAST,
     skip_ai: SKIP_AI,
     skip_embeddings: SKIP_EMBEDDINGS,
     drain_embeddings: DRAIN_EMBEDDINGS,
+    repair_partials_only: REPAIR_PARTIALS_ONLY,
     dry_run: DRY_RUN
   };
 
@@ -988,21 +1116,31 @@ async function main() {
 
   try {
     const indexRows = await fetchMealIndex();
-    const dedupedMealIds = unique(indexRows.map((row) => String(row.idMeal))).slice(0, MAX_RECIPES ?? undefined);
+    const dedupedMealIds = unique(indexRows.map((row) => String(row.idMeal)));
     log(`Collected ${dedupedMealIds.length} candidate meal ids`);
 
-    const meals = (await mapWithConcurrency(dedupedMealIds, CONCURRENCY, async (mealId) => {
-      const detail = await fetchMealDetails(mealId);
-      await sleep(80);
-      return detail;
-    })).filter(Boolean);
-
     const results = [];
-    for (const meal of meals) {
+    const meals = [];
+    let successfulWrites = 0;
+
+    for (const mealId of dedupedMealIds) {
+      if (MAX_RECIPES !== null && successfulWrites >= MAX_RECIPES) {
+        break;
+      }
+      
+      const meal = await fetchMealDetails(mealId);
+      await sleep(80);
+      if (!meal) continue;
+      
+      meals.push(meal);
       try {
         const result = await processMeal(meal, runId, ingredientCache);
         results.push(result);
         log(`${result.status.toUpperCase()} ${result.title ?? meal.strMeal}`);
+        
+        if (result.status === "imported" || result.status === "updated") {
+          successfulWrites++;
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         results.push({ status: "failed", title: meal.strMeal, error: message });

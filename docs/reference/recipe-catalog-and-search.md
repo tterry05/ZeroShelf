@@ -4,45 +4,38 @@ This is the plan for getting ZeroShelf from the current seeded demo catalog to a
 
 Current note:
 
-- the original TheMealDB-first plan is now legacy
-- the current preferred path is `Punchfork for rated discovery + publisher-page scrape for hosted snapshots`
+- Punchfork is no longer the preferred path because it is too expensive for this phase
+- the current preferred path is `TheMealDB API import + hosted snapshots stored in ZeroShelf`
 
 ## Source decision
 
 ### Recommended first source
 
-Use **Punchfork** for the first import pass, then scrape the linked publisher page for hosted content.
+Use **TheMealDB** for the first import pass and store a hosted recipe snapshot in ZeroShelf from the official API response.
 
 Why:
 
-- explicit recipe quality via the `rating` field
-- `top` and `trending` sort modes
-- canonical publisher URLs and attribution rules
-- broader, more useful modern recipe coverage for `high-protein`, `meal-prep`, and `family-friendly` discovery
-- clean handoff into a hosted snapshot system when the source page exposes `schema.org/Recipe` markup
+- free at point of access for development and educational use
+- official JSON API with stable recipe ids, images, ingredients, measures, categories, areas, and instructions
+- no publisher-page scraping required
+- clean handoff into ZeroShelf-hosted recipe instructions and grocery-aware ingredient normalization
+- enough category, area, and main-ingredient filters to drive controlled catalog batches
 
 Known limits:
 
-- Punchfork itself does not provide full cooking directions
-- hosted instructions depend on source-page structured markup quality
-- some publishers will still need fallback link-out behavior
-- this path needs a real Punchfork API key, not a public demo key
+- the free test key is not the right production key for an app-store release; use a project key or supporter key before publishing
+- the catalog is smaller than paid recipe feeds
+- it has no external rating signal, so ZeroShelf stores a clearly labeled heuristic quality score for sorting only
 
-### Legacy fallback source
+### Removed source
 
-Use **TheMealDB** only as a fallback importer now.
+Do not use **Punchfork** for the default import path now.
 
-Why it still matters:
+Why:
 
-- it is cheap to test with
-- it is easy to store
-- it still helps during low-risk bootstrap or importer debugging
-
-Why it is no longer preferred:
-
-- it has no meaningful quality/rating signal
-- the catalog is smaller and more uneven
-- it is weaker for the exact “users will actually want to cook this” problem
+- the cost does not fit this phase
+- the app needs a repeatable import path that can be run manually with `--limit`
+- ZeroShelf now treats the local TheMealDB importer as the only catalog loading command
 
 ### Why not use Edamam as the base mirrored catalog
 

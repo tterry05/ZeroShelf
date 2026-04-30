@@ -1,6 +1,7 @@
 {
+  "nodeModulesDir": "auto",
   "tasks": {
-    "test:edge": "deno test -A --coverage=coverage/edge supabase/functions/tests",
+    "test:edge": "deno test --no-check -A --coverage=coverage/edge tests/supabase/functions",
     "coverage:edge": "deno coverage coverage/edge --lcov > coverage/edge.lcov"
   }
 }

@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
+import { Metric, PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState, useUserLabel } from "@/state/app-state";
 
@@ -22,10 +22,9 @@ export default function AccountRoute() {
     >
       <Stack.Screen options={{ title: "Account" }} />
 
+      <ScreenHeader eyebrow="Account" title={userLabel} body="Manage subscription status, saved planning defaults, source reports, and the current session." />
+
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: -1.2 }}>
-          {userLabel}
-        </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
           {premium
             ? "Premium unlocked for pantry-aware planning."
@@ -47,16 +46,21 @@ export default function AccountRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Saved Preset
         </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          {preset.name} | {preset.horizonDays} days | {preset.targetRecipeCount} recipes | {preset.eaterCount} eaters
+        <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
+          <Metric label="Days" value={`${preset.horizonDays}`} />
+          <Metric label="Recipes" value={`${preset.targetRecipeCount}`} accent />
+          <Metric label="Eaters" value={`${preset.eaterCount}`} />
+        </View>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+          {preset.name}
         </Text>
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Plan Access
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
@@ -67,7 +71,7 @@ export default function AccountRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Archived Plans
         </Text>
         {archivedPlans.length === 0 ? (
@@ -97,7 +101,7 @@ export default function AccountRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Source Reports
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>

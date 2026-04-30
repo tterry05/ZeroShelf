@@ -1,5 +1,3 @@
-import { stub } from "jsr:@std/testing/mock";
-
 export function jsonRequest(
   url: string,
   body: unknown,
@@ -45,7 +43,29 @@ export function stubModule<T extends object, K extends keyof T>(
   key: K,
   value: T[K]
 ) {
-  return stub(target, key, value);
+  const stubs = getTestStubs();
+  const stubKey = String(key);
+  const previous = stubs.get(stubKey);
+  stubs.set(stubKey, value);
+  return {
+    restore() {
+      if (previous) {
+        stubs.set(stubKey, previous);
+      } else {
+        stubs.delete(stubKey);
+      }
+    }
+  };
+}
+
+function getTestStubs() {
+  const global = globalThis as typeof globalThis & {
+    __zeroshelfTestStubs?: Map<string, unknown>;
+  };
+  if (!global.__zeroshelfTestStubs) {
+    global.__zeroshelfTestStubs = new Map();
+  }
+  return global.__zeroshelfTestStubs;
 }
 
 export function responseJson<T>(value: T, init?: ResponseInit) {

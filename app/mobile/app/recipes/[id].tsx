@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { Pill, PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
+import { Pill, PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -89,9 +89,7 @@ export default function RecipeDetailRoute() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <Stack.Screen options={{ title: "Recipe Manifest" }} />
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          Loading recipe details...
-        </Text>
+        <ScreenHeader title="Loading recipe details..." body="Recipe source, ingredients, fit reasons, and hosted instructions will appear here." />
       </ScrollView>
     );
   }
@@ -120,9 +118,7 @@ export default function RecipeDetailRoute() {
 
       <View style={{ gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}>
         <View style={{ gap: 8 }}>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.4 }}>
-            {recipe.title}
-          </Text>
+          <ScreenHeader eyebrow={recipe.sourceCategory ?? recipe.mealRole} title={recipe.title} />
           <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
             {recipe.prepTimeMinutes} min | {recipe.servings} servings | {recipe.publisherName ?? recipe.sourceName}
           </Text>
@@ -139,7 +135,7 @@ export default function RecipeDetailRoute() {
         </View>
 
         <SectionCard>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 26, fontWeight: "700" }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
             Recipe Quality
           </Text>
           <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
@@ -157,7 +153,7 @@ export default function RecipeDetailRoute() {
           ) : null}
           <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
             Publisher: {recipe.publisherName ?? recipe.sourceName}
-            {recipe.content.authorName ? ` · Author: ${recipe.content.authorName}` : ""}
+            {recipe.content.authorName ? ` | Author: ${recipe.content.authorName}` : ""}
           </Text>
           {recipe.content.attributionText ? (
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
@@ -167,7 +163,7 @@ export default function RecipeDetailRoute() {
         </SectionCard>
 
         <SectionCard>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
             Why This Fits Your Plan
           </Text>
           {recipe.reasons.map((reason) => {
@@ -202,7 +198,7 @@ export default function RecipeDetailRoute() {
         </SectionCard>
 
         <SectionCard>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
             Ingredients
           </Text>
           {recipe.ingredients.map((ingredient) => (
@@ -251,7 +247,7 @@ export default function RecipeDetailRoute() {
 
         {recipe.content.instructions.length > 0 ? (
           <SectionCard>
-            <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700" }}>
+            <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
               Cook In ZeroShelf
             </Text>
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
@@ -281,7 +277,7 @@ export default function RecipeDetailRoute() {
                 </Text>
                 {(step.durationText || step.temperatureText || step.detail) ? (
                   <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
-                    {[step.durationText, step.temperatureText, step.detail].filter(Boolean).join(" · ")}
+                    {[step.durationText, step.temperatureText, step.detail].filter(Boolean).join(" | ")}
                   </Text>
                 ) : null}
               </View>

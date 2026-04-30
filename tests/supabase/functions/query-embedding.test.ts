@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { handler } from "../query-embedding/index.ts";
-import * as auth from "../_shared/auth.ts";
-import * as gemini from "../_shared/gemini.ts";
+import { handler } from "../../../supabase/functions/query-embedding/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
+import * as gemini from "../../../supabase/functions/_shared/gemini.ts";
 import { jsonRequest, readJson, stubModule } from "./_helpers.ts";
 
 function serviceRoleHeader() {
@@ -107,6 +107,7 @@ Deno.test("query-embedding falls back to RPC and gemini embed", async () => {
 Deno.test("query-embedding handles query embedding path", async () => {
   const restoreUser = stubModule(auth, "requireUserId", async () => "user-1");
   const restoreEmbed = stubModule(gemini, "embedText", async () => [1, 2, 3]);
+  const restoreClient = stubModule(auth, "createServiceClient", () => ({}) as any);
 
   const response = await handler(jsonRequest("http://localhost", { query: "tacos" }));
   const payload = await readJson<{ embedding: number[] }>(response);
@@ -114,6 +115,7 @@ Deno.test("query-embedding handles query embedding path", async () => {
 
   restoreUser.restore();
   restoreEmbed.restore();
+  restoreClient.restore();
 });
 
 Deno.test("query-embedding accepts verified service role JWT", async () => {
@@ -124,6 +126,7 @@ Deno.test("query-embedding accepts verified service role JWT", async () => {
     throw new Error("Forbidden");
   });
   const restoreEmbed = stubModule(gemini, "embedText", async () => [9, 9]);
+  const restoreClient = stubModule(auth, "createServiceClient", () => ({}) as any);
 
   const response = await handler(
     jsonRequest(
@@ -137,4 +140,5 @@ Deno.test("query-embedding accepts verified service role JWT", async () => {
   restoreUser.restore();
   restoreService.restore();
   restoreEmbed.restore();
+  restoreClient.restore();
 });

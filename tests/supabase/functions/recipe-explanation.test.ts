@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { handler } from "../recipe-explanation/index.ts";
-import * as auth from "../_shared/auth.ts";
-import * as gemini from "../_shared/gemini.ts";
+import { handler } from "../../../supabase/functions/recipe-explanation/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
+import * as gemini from "../../../supabase/functions/_shared/gemini.ts";
 import { jsonRequest, readJson, stubModule } from "./_helpers.ts";
 
 Deno.test("recipe-explanation enforces service role", async () => {

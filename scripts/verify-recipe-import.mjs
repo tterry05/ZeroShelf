@@ -7,7 +7,7 @@ const SUPABASE_URL = requireEnv("SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
 const SAMPLE_SIZE = Math.max(1, Number(FLAGS.sample ?? 3));
 const RUN_ID = FLAGS["run-id"] ? String(FLAGS["run-id"]).trim() : null;
-const SOURCE_KEY = FLAGS["source-key"] ? String(FLAGS["source-key"]).trim() : "punchfork";
+const SOURCE_KEY = FLAGS["source-key"] ? String(FLAGS["source-key"]).trim() : "themealdb";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: {

@@ -135,6 +135,10 @@ function isPermissionError(message: string) {
 
 export function setAgentLoggingEnabled(enabled: boolean) {
   loggingEnabled = enabled;
+  if (enabled) {
+    agentLogSinkDisabled = false;
+    runtimeIssueSinkDisabled = false;
+  }
 }
 
 export function createTraceContext(action: string, source: string, payload?: unknown): AgentTraceContext {

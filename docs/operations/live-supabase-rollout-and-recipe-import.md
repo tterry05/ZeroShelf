@@ -2,9 +2,9 @@
 
 Current note:
 
-- this document still contains the older TheMealDB-first rollout details
-- the current rated-source import path is documented in [recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>)
-- use the Punchfork + hosted snapshot flow unless you are intentionally testing the legacy importer
+- this document contains the live rollout details and older bootstrap notes
+- the current free-source import path is documented in [recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>)
+- use the TheMealDB importer for catalog loading; Punchfork is no longer the recommended path because it is too expensive for this phase
 
 ## Current live state
 

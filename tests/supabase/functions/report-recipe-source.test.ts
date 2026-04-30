@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { handler } from "../report-recipe-source/index.ts";
-import * as auth from "../_shared/auth.ts";
+import { handler } from "../../../supabase/functions/report-recipe-source/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
 import { jsonRequest, readJson, stubModule } from "./_helpers.ts";
 
 Deno.test("report-recipe-source requires recipeId", async () => {

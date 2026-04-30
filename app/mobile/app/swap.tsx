@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import React from "react";
 import { ScrollView, Text } from "react-native";
 
-import { PrimaryButton, SecondaryButton, SectionCard } from "@/components/ui";
+import { PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -22,9 +22,7 @@ export default function SwapRoute() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <Stack.Screen options={{ title: "Conflict Repair" }} />
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          No repair suggestions are needed for the current plan.
-        </Text>
+        <ScreenHeader title="No repair suggestions." body="No ingredient conflicts are currently blocking this plan." />
       </ScrollView>
     );
   }
@@ -40,17 +38,11 @@ export default function SwapRoute() {
     >
       <Stack.Screen options={{ title: "Conflict Repair" }} />
 
-      <SectionCard>
-        <Text selectable style={{ color: theme.colors.danger, fontSize: 14, fontWeight: "700", letterSpacing: 1 }}>
-          INGREDIENT CONFLICT FOUND
-        </Text>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: -1.2 }}>
-          Your current picks leave too much {suggestion.ingredient.toLowerCase()} behind.
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          ZeroShelf can suggest a smaller repair instead of forcing you to start over.
-        </Text>
-      </SectionCard>
+      <ScreenHeader
+        eyebrow="Ingredient Conflict"
+        title={`Too much ${suggestion.ingredient.toLowerCase()} left behind.`}
+        body="Use a smaller repair instead of rebuilding the whole plan."
+      />
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>

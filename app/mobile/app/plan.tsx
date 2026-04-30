@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { Metric, PrimaryButton, SecondaryButton, SectionCard } from "@/components/ui";
+import { Metric, PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -20,9 +20,7 @@ export default function PlanRoute() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <Stack.Screen options={{ title: "Plan Details" }} />
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          Complete a plan first and the finalized recipe set will appear here.
-        </Text>
+        <ScreenHeader title="No finalized plan yet." body="Finish a draft from Planner and the recipe mix, grocery estimate, leftovers, and schedule will appear here." />
       </ScrollView>
     );
   }
@@ -41,10 +39,9 @@ export default function PlanRoute() {
     >
       <Stack.Screen options={{ title: "Plan Details" }} />
 
+      <ScreenHeader eyebrow="Plan Ready" title={planDetails.title} body="Review the exact recipe mix and leftover disclosure before starting." />
+
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.4 }}>
-          Plan Ready: {planDetails.title}
-        </Text>
         <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
           <Metric label="Meals" value={`${planDetails.estimatedMealsCovered}`} />
           <Metric label="Total Est." value={`$${planDetails.estimatedTotalCost.toFixed(2)}`} />
@@ -53,7 +50,7 @@ export default function PlanRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           The Mix
         </Text>
         <View style={{ gap: theme.spacing.md }}>
@@ -84,7 +81,7 @@ export default function PlanRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Schedule View
         </Text>
         {planDetails.blocks.map((block) => (
@@ -113,9 +110,14 @@ export default function PlanRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Leftover Disclosure
         </Text>
+        {planDetails.leftovers.length === 0 ? (
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+            No notable leftover risk was returned for this plan.
+          </Text>
+        ) : null}
         {planDetails.leftovers.map((leftover) => (
           <View
             key={leftover.ingredient}

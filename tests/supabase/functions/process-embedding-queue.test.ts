@@ -1,7 +1,7 @@
 import { assertEquals, assertMatch } from "jsr:@std/assert";
 
-import { handler } from "../process-embedding-queue/index.ts";
-import * as auth from "../_shared/auth.ts";
+import { handler } from "../../../supabase/functions/process-embedding-queue/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
 import { jsonRequest, readJson, stubModule, withEnv } from "./_helpers.ts";
 
 Deno.test("process-embedding-queue enforces service role", async () => {

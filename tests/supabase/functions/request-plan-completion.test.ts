@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert";
 
-import { handler } from "../request-plan-completion/index.ts";
-import * as auth from "../_shared/auth.ts";
-import * as gemini from "../_shared/gemini.ts";
+import { handler } from "../../../supabase/functions/request-plan-completion/index.ts";
+import * as auth from "../../../supabase/functions/_shared/auth.ts";
+import * as gemini from "../../../supabase/functions/_shared/gemini.ts";
 import { jsonRequest, readJson, stubModule } from "./_helpers.ts";
 
 Deno.test("request-plan-completion rejects invalid JSON", async () => {
@@ -30,6 +30,7 @@ Deno.test("request-plan-completion enforces auth", async () => {
 
 Deno.test("request-plan-completion returns premium_required for free users", async () => {
   const restoreUser = stubModule(auth, "requireUserId", async () => "user-1");
+  const restoreEmbed = stubModule(gemini, "embedText", async () => [0.1, 0.2]);
   const restoreClient = stubModule(auth, "createServiceClient", () =>
     ({
       schema(schemaName: string) {
@@ -63,6 +64,52 @@ Deno.test("request-plan-completion returns premium_required for free users", asy
                       };
                     }
                   };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
+                  };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
+                  };
+                }
+              };
+            }
+            if (schemaName === "planner" && tableName === "plan_drafts") {
+              return {
+                select() {
+                  return {
+                    eq() {
+                      return {
+                        maybeSingle: async () => ({
+                          data: {
+                            id: "draft-1",
+                            owner_id: "user-1",
+                            updated_at: new Date().toISOString(),
+                            target_recipe_count: 3,
+                            presets: {
+                              id: "preset-1",
+                              name: "Preset",
+                              horizon_days: 7,
+                              eater_count: 2,
+                              cuisines: [],
+                              dietary_tags: [],
+                              goal_tags: [],
+                              preset_baseline_items: []
+                            }
+                          },
+                          error: null
+                        })
+                      };
+                    }
+                  };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
+                  };
                 }
               };
             }
@@ -75,6 +122,11 @@ Deno.test("request-plan-completion returns premium_required for free users", asy
                         order: async () => ({ data: [], error: null })
                       };
                     }
+                  };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
                   };
                 }
               };
@@ -95,6 +147,11 @@ Deno.test("request-plan-completion returns premium_required for free users", asy
                         })
                       };
                     }
+                  };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
                   };
                 }
               };
@@ -148,11 +205,13 @@ Deno.test("request-plan-completion returns premium_required for free users", asy
   assertEquals(payload.error, "premium_required");
 
   restoreUser.restore();
+  restoreEmbed.restore();
   restoreClient.restore();
 });
 
 Deno.test("request-plan-completion completes request", async () => {
   const restoreUser = stubModule(auth, "requireUserId", async () => "user-1");
+  const restoreEmbed = stubModule(gemini, "embedText", async () => [0.1, 0.2]);
   const restoreGemini = stubModule(gemini, "callGeminiJson", async () => ({
     title: "Plan",
     added_recipe_ids: [],
@@ -197,6 +256,11 @@ Deno.test("request-plan-completion completes request", async () => {
                         })
                       };
                     }
+                  };
+                },
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
                   };
                 }
               };
@@ -345,10 +409,28 @@ Deno.test("request-plan-completion completes request", async () => {
             }
             if (
               schemaName === "planner" &&
-              ["plan_recipes", "plan_blocks", "plan_tasks", "grocery_lists", "grocery_list_items", "plan_swap_suggestions"].includes(tableName)
+              ["plan_recipes", "plan_blocks", "plan_tasks", "grocery_list_items", "plan_swap_suggestions"].includes(tableName)
             ) {
               return {
                 insert: async () => ({ error: null }),
+                update() {
+                  return {
+                    eq: async () => ({ error: null })
+                  };
+                }
+              };
+            }
+            if (schemaName === "planner" && tableName === "grocery_lists") {
+              return {
+                insert() {
+                  return {
+                    select() {
+                      return {
+                        single: async () => ({ data: { id: "grocery-1" }, error: null })
+                      };
+                    }
+                  };
+                },
                 update() {
                   return {
                     eq: async () => ({ error: null })
@@ -378,6 +460,7 @@ Deno.test("request-plan-completion completes request", async () => {
   assertEquals(payload.planId, "plan-1");
 
   restoreUser.restore();
+  restoreEmbed.restore();
   restoreGemini.restore();
   restoreClient.restore();
 });

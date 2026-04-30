@@ -1,8 +1,18 @@
-const apiKey = Deno.env.get("GEMINI_API_KEY");
-const primaryModel = Deno.env.get("GEMINI_PRIMARY_MODEL") ?? "gemini-3-flash-preview";
-const backgroundModel = Deno.env.get("GEMINI_BACKGROUND_MODEL") ?? "gemini-3.1-flash-lite-preview";
-const embeddingModel = Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-2";
-const embeddingDimensions = Number(Deno.env.get("GEMINI_EMBEDDING_DIMENSIONS") ?? "768");
+function apiKey() {
+  return Deno.env.get("GEMINI_API_KEY");
+}
+
+function primaryModel() {
+  return Deno.env.get("GEMINI_PRIMARY_MODEL") ?? "gemini-3-flash-preview";
+}
+
+function embeddingModel() {
+  return Deno.env.get("GEMINI_EMBEDDING_MODEL") ?? "gemini-embedding-2";
+}
+
+function embeddingDimensions() {
+  return Number(Deno.env.get("GEMINI_EMBEDDING_DIMENSIONS") ?? "768");
+}
 
 export type GeminiEmbeddingTaskType =
   | "TASK_TYPE_UNSPECIFIED"
@@ -16,16 +26,23 @@ export type GeminiEmbeddingTaskType =
   | "CODE_RETRIEVAL_QUERY";
 
 function assertApiKey() {
-  if (!apiKey) {
+  if (!apiKey()) {
     throw new Error("Missing GEMINI_API_KEY");
   }
+}
+
+function getTestStub<T extends (...args: any[]) => any>(name: string) {
+  const stubs = (globalThis as typeof globalThis & {
+    __zeroshelfTestStubs?: Map<string, unknown>;
+  }).__zeroshelfTestStubs;
+  return stubs?.get(name) as T | undefined;
 }
 
 export async function callGeminiJson<T>({
   systemInstruction,
   userPrompt,
   responseJsonSchema,
-  model = primaryModel,
+  model = primaryModel(),
   thinkingLevel = "minimal",
   maxOutputTokens = 512
 }: {
@@ -36,13 +53,25 @@ export async function callGeminiJson<T>({
   thinkingLevel?: "minimal" | "low" | "medium" | "high";
   maxOutputTokens?: number;
 }): Promise<T> {
+  const stub = getTestStub<typeof callGeminiJson>("callGeminiJson");
+  if (stub) {
+    return await stub({
+      systemInstruction,
+      userPrompt,
+      responseJsonSchema,
+      model,
+      thinkingLevel,
+      maxOutputTokens
+    });
+  }
+
   assertApiKey();
 
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
+      "x-goog-api-key": apiKey() ?? ""
     },
     body: JSON.stringify({
       system_instruction: {
@@ -83,7 +112,7 @@ export async function callGeminiJson<T>({
 }
 
 export function getBackgroundModel() {
-  return backgroundModel;
+  return Deno.env.get("GEMINI_BACKGROUND_MODEL") ?? "gemini-3.1-flash-lite-preview";
 }
 
 function normalizeVector(values: number[]) {
@@ -161,6 +190,11 @@ export async function embedText(
     title?: string;
   }
 ): Promise<number[]> {
+  const stub = getTestStub<typeof embedText>("embedText");
+  if (stub) {
+    return await stub(text, options);
+  }
+
   const [embedding] = await embedTexts([{ text, options }]);
   return embedding ?? [];
 }
@@ -174,8 +208,15 @@ export async function embedTexts(
     };
   }>
 ): Promise<number[][]> {
+  const stub = getTestStub<typeof embedTexts>("embedTexts");
+  if (stub) {
+    return await stub(inputs);
+  }
+
   assertApiKey();
-  const usesEmbedding2 = isEmbedding2Model(embeddingModel);
+  const modelName = embeddingModel();
+  const dimensions = embeddingDimensions();
+  const usesEmbedding2 = isEmbedding2Model(modelName);
   const requests = inputs
     .map(({ text, options }) => {
       const requestText = usesEmbedding2 ? buildEmbedding2Prompt(text, options) : text.trim();
@@ -184,27 +225,27 @@ export async function embedTexts(
       }
 
       return {
-        model: `models/${embeddingModel}`,
+        model: `models/${modelName}`,
         content: {
           parts: [{ text: requestText }]
         },
         taskType: usesEmbedding2 ? undefined : options?.taskType,
         title: usesEmbedding2 ? undefined : options?.taskType === "RETRIEVAL_DOCUMENT" ? options.title : undefined,
-        outputDimensionality: embeddingDimensions
+        outputDimensionality: dimensions
       };
     })
-    .filter(Boolean);
+    .filter((request): request is NonNullable<typeof request> => request !== null);
 
   if (requests.length === 0) {
     return [];
   }
 
   const endpoint = requests.length === 1 ? "embedContent" : "batchEmbedContents";
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:${endpoint}`, {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
+      "x-goog-api-key": apiKey() ?? ""
     },
     body: JSON.stringify(
       requests.length === 1
@@ -239,7 +280,7 @@ export async function embedTexts(
 
     // Gemini docs note that reduced-dimension outputs from gemini-embedding-001
     // should be normalized manually. Embedding 2 auto-normalizes truncated vectors.
-    if (!usesEmbedding2 && embeddingModel === "gemini-embedding-001" && embeddingDimensions !== 3072) {
+    if (!usesEmbedding2 && modelName === "gemini-embedding-001" && dimensions !== 3072) {
       return normalizeVector(values as number[]);
     }
 

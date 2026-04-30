@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { Metric, SectionCard } from "@/components/ui";
+import { Metric, ScreenHeader, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -20,9 +20,7 @@ export default function GroceryRoute() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <Stack.Screen options={{ title: "Grocery Manifest" }} />
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          Finish a plan first and the package-balanced grocery list will appear here.
-        </Text>
+        <ScreenHeader title="No grocery list yet." body="Finish a plan first and the package-balanced grocery list will appear here." />
       </ScrollView>
     );
   }
@@ -41,21 +39,22 @@ export default function GroceryRoute() {
     >
       <Stack.Screen options={{ title: "Grocery Manifest" }} />
 
+      <ScreenHeader
+        eyebrow="Grocery"
+        title="Buy only what the plan needs."
+        body="Owned ingredients stay separate from to-buy items so you can double-check the pantry before shopping."
+      />
+
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
-          Grocery Manifest
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
-          Generated from the active recipe set, not from a loose shopping brainstorm.
-        </Text>
         <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
           <Metric label="Total Est." value={`$${planDetails.estimatedTotalCost.toFixed(2)}`} />
           <Metric label="Accuracy" value={`${Math.round(planDetails.marketAccuracyScore * 100)}%`} accent />
+          <Metric label="Owned" value={`${owned.length}`} />
         </View>
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           To Buy
         </Text>
         {toBuy.map((item) => (
@@ -95,8 +94,11 @@ export default function GroceryRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Already Owned
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+          Double-check these before you leave. Marked-owned items are only as accurate as the latest pantry input.
         </Text>
         {owned.map((item) => (
           <View

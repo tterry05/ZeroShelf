@@ -1,5 +1,7 @@
 # Rated Hosted Recipe System
 
+Superseded note: Punchfork is no longer the active import source because it is too expensive for this phase. Use [operations/recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>) for the current TheMealDB import path.
+
 This is the current design for the recipe quality and hosting layer in ZeroShelf.
 
 ## The product goal

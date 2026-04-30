@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, Pill, PrimaryButton, RecipeCard, SecondaryButton, SectionCard } from "@/components/ui";
+import { Metric, Pill, PrimaryButton, RecipeCard, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -38,30 +38,37 @@ export default function PlannerRoute() {
     >
       <Stack.Screen options={{ title: "Planner" }} />
 
+      <ScreenHeader
+        eyebrow="Planner"
+        title="Build the smallest useful grocery plan."
+        body="Pick meals you actually want. ZeroShelf ranks hosted recipe snapshots by overlap, quality, source, and owned ingredients."
+      />
+
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 36, fontWeight: "800", letterSpacing: -1.2 }}>
-          Pantry Inventory Impact
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          ZeroShelf is now shaping the rest of the recipe set around what you have already picked.
-        </Text>
         <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
-          <Metric label="Draft Efficiency" value={`${efficiency}%`} accent />
+          <Metric label="Fit Score" value={`${efficiency}%`} accent />
           <Metric label="Selected" value={`${selectedRecipeIds.length}/${draft?.targetRecipeCount ?? preset.targetRecipeCount}`} />
           <Metric label="Projected Meals" value={`${projectedMeals}`} />
         </View>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 22 }}>
-          Recipe count is the thing you control here. Each recipe can still cover multiple lunches or dinners.
+          Current catalog data includes hosted instructions, quality scores, cuisines, dish types, and source categories. The draft uses that shape instead of generic meal ideas.
         </Text>
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Selected Recipe Draft
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
           Keep the recipes you like. ZeroShelf will work around them instead of making you restart.
         </Text>
+        {selectedRecipes.length === 0 ? (
+          <View style={{ backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radius.md, padding: theme.spacing.md }}>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+              Add two recipes to unlock plan completion. Recommendations below are pulled from the live catalog shape.
+            </Text>
+          </View>
+        ) : null}
         {selectedRecipes.map((recipe) => (
           <View
             key={recipe.id}
@@ -86,7 +93,7 @@ export default function PlannerRoute() {
                 {recipe.sourceCategory ? <Pill label={recipe.sourceCategory} /> : null}
               </View>
               <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14 }}>
-                {recipe.estimatedMealUses} meals from one cook | {recipe.newItemsCount} new items
+                {recipe.estimatedMealUses} meals from one cook | {recipe.newItemsCount} new items | {recipe.sourceName}
               </Text>
             </View>
             <Pressable
@@ -107,28 +114,39 @@ export default function PlannerRoute() {
       </SectionCard>
 
       <View style={{ gap: theme.spacing.sm }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 24, fontWeight: "800" }}>
           Suggested Additions
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-          These recipes fit the current draft and keep the set from drifting into waste-heavy territory.
+          Hosted snapshots and external sources are mixed together here. Review recipe details before cooking.
         </Text>
       </View>
 
-      {recommendations.map((recipe) => (
-        <RecipeCard
-          key={recipe.id}
-          recipe={recipe}
-          actionLabel={isBusy ? "WORKING..." : "ADD TO PLAN"}
-          onAction={() => {
-            void addRecipe(recipe.id);
-          }}
-          disabled={isBusy}
-        />
-      ))}
+      {recommendations.length === 0 ? (
+        <SectionCard>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontWeight: "800" }}>
+            No recommendations loaded
+          </Text>
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+            Save setup and inventory first, then refresh. If this persists, try signing out and starting a fresh session.
+          </Text>
+        </SectionCard>
+      ) : (
+        recommendations.map((recipe) => (
+          <RecipeCard
+            key={recipe.id}
+            recipe={recipe}
+            actionLabel={isBusy ? "WORKING..." : "ADD TO PLAN"}
+            onAction={() => {
+              void addRecipe(recipe.id);
+            }}
+            disabled={isBusy}
+          />
+        ))
+      )}
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 28, fontWeight: "700", textAlign: "center" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800", textAlign: "center" }}>
           Finish My Plan
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: "center" }}>

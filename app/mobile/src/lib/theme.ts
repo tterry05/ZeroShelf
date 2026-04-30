@@ -1,19 +1,21 @@
 export const theme = {
   colors: {
-    background: "#F3EFE8",
-    surface: "#FFFDF8",
-    surfaceMuted: "#EBE6DC",
-    surfaceStrong: "#E1DACD",
-    border: "#D1C7B7",
-    text: "#171511",
-    textMuted: "#5E584E",
-    primary: "#2F6A10",
-    primaryPressed: "#25540C",
-    primarySoft: "#DCEBCE",
-    warning: "#C48A1B",
-    warningSoft: "#F6E6BE",
-    danger: "#9C2F21",
-    dangerSoft: "#F3D5CF"
+    background: "#F5F7F2",
+    surface: "#FFFFFF",
+    surfaceMuted: "#EEF2E8",
+    surfaceStrong: "#DDE7D3",
+    border: "#D8DFD1",
+    text: "#111814",
+    textMuted: "#58625B",
+    primary: "#17633A",
+    primaryPressed: "#0F482A",
+    primarySoft: "#DCEBDF",
+    accent: "#233447",
+    accentSoft: "#E1E8EF",
+    warning: "#A76511",
+    warningSoft: "#F4E3C4",
+    danger: "#A43A2E",
+    dangerSoft: "#F6D9D4"
   },
   spacing: {
     xs: 6,
@@ -24,7 +26,7 @@ export const theme = {
   },
   radius: {
     sm: 8,
-    md: 14,
-    lg: 22
+    md: 8,
+    lg: 8
   }
 };

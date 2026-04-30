@@ -13,6 +13,7 @@ import {
   fetchDraftRecipes,
   fetchLatestInventorySnapshot,
   fetchLatestPreset,
+  fetchOnboardingOptions,
   fetchRecipeById,
   fetchRecommendations,
   fetchSourceReportCount,
@@ -146,6 +147,24 @@ describe("api service functions", () => {
     const result = await ensureUserEntitlement();
     expect(result.ownerId).toBe("u1");
     expect(result.plan).toBe("free");
+  });
+
+  it("fetchOnboardingOptions normalizes distinct sorted tags", async () => {
+    (supabase.rpc as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+      maybeSingle: async () => ({
+        data: {
+          cuisine_options: ["Thai", "Mexican", "Thai", ""],
+          dietary_options: ["Vegetarian", "Gluten-Free", "Vegetarian"],
+          goal_tag_options: ["meal-prep", "high-protein", null]
+        },
+          error: null
+      })
+    });
+
+    const options = await fetchOnboardingOptions();
+    expect(options.cuisines).toEqual(["Mexican", "Thai"]);
+    expect(options.dietaryTags).toEqual(["Gluten-Free", "Vegetarian"]);
+    expect(options.goalTags).toEqual(["high-protein", "meal-prep"]);
   });
 
   it("fetchLatestPreset returns mapped preset", async () => {
@@ -605,16 +624,35 @@ describe("api service functions", () => {
   });
 
   it("toggleTask updates plan task", async () => {
+    const update = vi.fn(() => ({
+      eq: async () => ({ error: null })
+    }));
     (supabase.schema as ReturnType<typeof vi.fn>).mockReturnValue({
       from: () => ({
-        update: () => ({
-          eq: async () => ({ error: null })
-        })
+        update
       })
     });
 
     await toggleTask("task-1", true);
+    await toggleTask("task-1", false);
     expect(supabase.schema).toHaveBeenCalled();
+    expect(update).toHaveBeenLastCalledWith({ status: "pending", completed_at: null });
+  });
+
+  it("fetchArchivedPlans returns empty when no archived plans exist", async () => {
+    (supabase.schema as ReturnType<typeof vi.fn>).mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            order: () => ({
+              returns: async () => ({ data: [], error: null })
+            })
+          })
+        })
+      })
+    });
+
+    await expect(fetchArchivedPlans()).resolves.toEqual([]);
   });
 
   it("fetchArchivedPlans returns task counts", async () => {
@@ -675,5 +713,14 @@ describe("api service functions", () => {
 
   it("asErrorMessage favors Error.message", () => {
     expect(asErrorMessage(new Error("boom"), "fallback")).toBe("boom");
+  });
+
+  it("reportRecipeSource throws edge and payload errors", async () => {
+    (supabase.functions.invoke as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ data: null, error: { message: "network" } })
+      .mockResolvedValueOnce({ data: { error: "duplicate" }, error: null });
+
+    await expect(reportRecipeSource("recipe-1")).rejects.toThrow("network");
+    await expect(reportRecipeSource("recipe-1")).rejects.toThrow("duplicate");
   });
 });

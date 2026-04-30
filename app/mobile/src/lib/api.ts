@@ -31,6 +31,8 @@ export interface PlannerPresetState extends PresetSummary {
   id: string | null;
 }
 
+type MealTargetKey = keyof PresetSummary["mealTargets"];
+
 export interface DraftState {
   id: string;
   status: string;
@@ -296,6 +298,11 @@ function inferEffortLevel(label: string) {
 }
 
 function mapPresetRow(row: any): PlannerPresetState {
+  const mealTargets = row.meal_targets && typeof row.meal_targets === "object" ? row.meal_targets : defaultPreset.mealTargets;
+  const householdMembers: unknown[] = Array.isArray(row.household_members)
+    ? row.household_members
+    : defaultPreset.householdMembers;
+
   return {
     id: row.id,
     name: row.name,
@@ -303,6 +310,14 @@ function mapPresetRow(row: any): PlannerPresetState {
     targetRecipeCount: row.target_recipe_count,
     eaterCount: row.eater_count,
     appetiteProfile: row.appetite_profile,
+    mealTargets: {
+      breakfast: normalizeMealTarget(mealTargets.breakfast, defaultPreset.mealTargets.breakfast),
+      lunch: normalizeMealTarget(mealTargets.lunch, defaultPreset.mealTargets.lunch),
+      dinner: normalizeMealTarget(mealTargets.dinner, defaultPreset.mealTargets.dinner)
+    },
+    householdMembers: householdMembers
+      .map(normalizeHouseholdMember)
+      .filter((member): member is PresetSummary["householdMembers"][number] => Boolean(member)),
     cuisines: asArray<string>(row.cuisines),
     dietaryTags: asArray<string>(row.dietary_tags),
     goalTags: normalizeRecipeGoalTags(asArray<string>(row.goal_tags)),
@@ -310,6 +325,30 @@ function mapPresetRow(row: any): PlannerPresetState {
     effortLabel: inferEffortLabel(row.effort_level),
     baselineItems: asArray<any>(row.preset_baseline_items).map((item) => item.item_name),
     equipment: asArray<any>(row.preset_equipment).map((item) => item.equipment_name)
+  };
+}
+
+function normalizeMealTarget(value: unknown, fallback: PresetSummary["mealTargets"][MealTargetKey]) {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return {
+    meals: Math.max(0, Number(record.meals ?? fallback.meals) || fallback.meals),
+    recipes: Math.max(0, Number(record.recipes ?? fallback.recipes) || fallback.recipes)
+  };
+}
+
+function normalizeHouseholdMember(value: unknown) {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  if (!record) {
+    return null;
+  }
+
+  return {
+    id: typeof record.id === "string" ? record.id : `member-${Math.random().toString(36).slice(2)}`,
+    label: typeof record.label === "string" ? record.label : "Household member",
+    ageGroup: record.ageGroup === "teen" || record.ageGroup === "child" ? record.ageGroup : "adult",
+    sex: record.sex === "female" || record.sex === "male" ? record.sex : "unspecified",
+    appetiteLevel: [1, 2, 3, 4, 5].includes(Number(record.appetiteLevel)) ? (Number(record.appetiteLevel) as 1 | 2 | 3 | 4 | 5) : 3,
+    targetDailyEnergyKcal: Math.max(900, Math.min(4200, Number(record.targetDailyEnergyKcal) || 2200))
   };
 }
 
@@ -751,6 +790,8 @@ export async function fetchLatestPreset(trace?: AgentTraceContext) {
           target_recipe_count,
           eater_count,
           appetite_profile,
+          meal_targets,
+          household_members,
           cuisines,
           dietary_tags,
           goal_tags,
@@ -796,6 +837,8 @@ export async function savePreset(preset: PlannerPresetState, trace?: AgentTraceC
           p_target_recipe_count: preset.targetRecipeCount,
           p_eater_count: preset.eaterCount,
           p_appetite_profile: preset.appetiteProfile,
+          p_meal_targets: preset.mealTargets,
+          p_household_members: preset.householdMembers,
           p_cuisines: preset.cuisines,
           p_dietary_tags: preset.dietaryTags,
           p_goal_tags: preset.goalTags,
@@ -1496,14 +1539,27 @@ export function clonePreset(preset: PlannerPresetState | null) {
         dietaryTags: [...preset.dietaryTags],
         goalTags: [...preset.goalTags],
         baselineItems: [...preset.baselineItems],
-        equipment: [...preset.equipment]
+        equipment: [...preset.equipment],
+        householdMembers: preset.householdMembers.map((member) => ({ ...member })),
+        mealTargets: {
+          breakfast: { ...preset.mealTargets.breakfast },
+          lunch: { ...preset.mealTargets.lunch },
+          dinner: { ...preset.mealTargets.dinner }
+        }
       }
     : {
         ...defaultPreset,
         cuisines: [...defaultPreset.cuisines],
         dietaryTags: [...defaultPreset.dietaryTags],
+        goalTags: [...defaultPreset.goalTags],
         baselineItems: [...defaultPreset.baselineItems],
         equipment: [...defaultPreset.equipment],
+        householdMembers: defaultPreset.householdMembers.map((member) => ({ ...member })),
+        mealTargets: {
+          breakfast: { ...defaultPreset.mealTargets.breakfast },
+          lunch: { ...defaultPreset.mealTargets.lunch },
+          dinner: { ...defaultPreset.mealTargets.dinner }
+        },
         id: null
       };
 }

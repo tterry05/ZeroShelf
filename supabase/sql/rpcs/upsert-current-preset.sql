@@ -5,6 +5,8 @@ create or replace function public.upsert_current_preset(
   p_target_recipe_count integer,
   p_eater_count integer,
   p_appetite_profile appetite_profile,
+  p_meal_targets jsonb,
+  p_household_members jsonb,
   p_cuisines text[],
   p_dietary_tags text[],
   p_goal_tags text[],
@@ -21,6 +23,10 @@ as $$
 declare
   next_preset_id uuid;
 begin
+  if auth.uid() is null then
+    raise exception 'Authentication required to save preset';
+  end if;
+
   if p_preset_id is null then
     insert into planner.presets (
       owner_id,
@@ -29,6 +35,8 @@ begin
       target_recipe_count,
       eater_count,
       appetite_profile,
+      meal_targets,
+      household_members,
       cuisines,
       dietary_tags,
       goal_tags,
@@ -43,6 +51,8 @@ begin
       p_target_recipe_count,
       p_eater_count,
       p_appetite_profile,
+      coalesce(p_meal_targets, '{}'::jsonb),
+      coalesce(p_household_members, '[]'::jsonb),
       coalesce(p_cuisines, ARRAY[]::text[]),
       coalesce(p_dietary_tags, ARRAY[]::text[]),
       coalesce(p_goal_tags, ARRAY[]::text[]),
@@ -58,6 +68,8 @@ begin
         target_recipe_count = p_target_recipe_count,
         eater_count = p_eater_count,
         appetite_profile = p_appetite_profile,
+        meal_targets = coalesce(p_meal_targets, '{}'::jsonb),
+        household_members = coalesce(p_household_members, '[]'::jsonb),
         cuisines = coalesce(p_cuisines, ARRAY[]::text[]),
         dietary_tags = coalesce(p_dietary_tags, ARRAY[]::text[]),
         goal_tags = coalesce(p_goal_tags, ARRAY[]::text[]),

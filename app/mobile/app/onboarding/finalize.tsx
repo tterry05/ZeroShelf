@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { Metric, OnboardingProgress, PrimaryButton, SectionCard } from "@/components/ui";
+import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -21,14 +21,7 @@ export default function FinalizePresetRoute() {
       <Stack.Screen options={{ title: "Finalize Preset" }} />
       <OnboardingProgress currentStep={5} label="Preset" totalSteps={5} />
 
-      <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: 0 }}>
-          Finalize Your Preset
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 17, lineHeight: 25 }}>
-          This reusable setup controls how ZeroShelf shapes recommendations before you pick recipes.
-        </Text>
-      </View>
+      <ScreenHeader title="Finalize Your Preset" body="This reusable setup controls how ZeroShelf shapes recommendations before you pick recipes." />
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
@@ -41,12 +34,16 @@ export default function FinalizePresetRoute() {
         <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
           <Metric label="Horizon" value={`${preset.horizonDays} days`} />
           <Metric label="Recipes" value={`${preset.targetRecipeCount}`} />
-          <Metric label="Eaters" value={`${preset.eaterCount}`} accent />
+          <Metric label="People" value={`${preset.householdMembers.length}`} accent />
         </View>
 
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
           Filters: {preset.cuisines.length > 0 ? preset.cuisines.join(", ") : "no cuisine filters"} | Max prep{" "}
           {preset.maxPrepMinutes} min
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+          Meals: {preset.mealTargets.breakfast.meals} breakfast, {preset.mealTargets.lunch.meals} lunch,{" "}
+          {preset.mealTargets.dinner.meals} dinner.
         </Text>
       </SectionCard>
 

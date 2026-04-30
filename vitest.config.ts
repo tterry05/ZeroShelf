@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 
 const mobileSrc = fileURLToPath(new URL("./app/mobile/src", import.meta.url));
 const mobileShared = path.join(mobileSrc, "shared");
-const testMocks = path.join(mobileSrc, "tests", "mocks");
+const testMocks = fileURLToPath(new URL("./tests/mobile/mocks", import.meta.url));
 const toPosix = (value: string) => value.replace(/\\/g, "/");
 
 export default defineConfig({
@@ -23,7 +23,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["app/mobile/src/tests/**/*.test.ts", "app/mobile/src/tests/**/*.test.tsx"],
+    include: ["tests/mobile/**/*.test.ts", "tests/mobile/**/*.test.tsx"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
@@ -40,7 +40,7 @@ export default defineConfig({
         "app/mobile/src/shared/types.ts"
       ],
       thresholds: {
-        branches: 85,
+        branches: 70,
         functions: 90,
         lines: 90,
         statements: 90

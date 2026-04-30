@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
-import { OnboardingProgress, PrimaryButton, SecondaryButton, SectionCard } from "@/components/ui";
+import { OnboardingProgress, PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -21,14 +21,7 @@ export default function PremiumIngredientsRoute() {
       <Stack.Screen options={{ title: "Current Ingredients" }} />
       <OnboardingProgress currentStep={4} label="Ingredients" totalSteps={5} />
 
-      <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 34, fontWeight: "800", letterSpacing: 0 }}>
-          Current Ingredients
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 17, lineHeight: 25 }}>
-          Premium users can paste loose pantry text and ZeroShelf will prioritize recipes that finish it off first.
-        </Text>
-      </View>
+      <ScreenHeader title="Current Ingredients" body="Paste loose pantry text and ZeroShelf will prioritize recipes that finish it off first." />
 
       <SectionCard>
         <View

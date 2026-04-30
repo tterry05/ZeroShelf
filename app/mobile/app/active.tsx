@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 
-import { PrimaryButton, SectionCard } from "@/components/ui";
+import { PrimaryButton, ScreenHeader, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -20,9 +20,7 @@ export default function ActivePlanRoute() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <Stack.Screen options={{ title: "Active Plan" }} />
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16, lineHeight: 24 }}>
-          Start a finalized plan to track progress here.
-        </Text>
+        <ScreenHeader title="No active plan." body="Start a finalized plan to track meal blocks, shopping tasks, and wrap-up progress." />
       </ScrollView>
     );
   }
@@ -41,20 +39,16 @@ export default function ActivePlanRoute() {
     >
       <Stack.Screen options={{ title: "Active Plan" }} />
 
+      <ScreenHeader eyebrow="Active Plan" title={planDetails.title} body="Work through the plan in order, or archive it when the week changes." />
+
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 40, fontWeight: "800", letterSpacing: -1.2 }}>
-          Active: {planDetails.title}
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 16 }}>
-          Progress is relative. You are tracking the sequence, not obeying calendar dates.
-        </Text>
-        <Text selectable style={{ color: theme.colors.primary, fontSize: 34, fontWeight: "800" }}>
+        <Text selectable style={{ color: theme.colors.primary, fontSize: 30, fontWeight: "800" }}>
           {completedTaskIds.length} / {planDetails.tasks.length} Tasks Done
         </Text>
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Next Meal Block
         </Text>
         <Text selectable style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
@@ -66,7 +60,7 @@ export default function ActivePlanRoute() {
       </SectionCard>
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "700" }}>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
           Action Items
         </Text>
         {planDetails.tasks.map((task) => {
