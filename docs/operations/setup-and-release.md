@@ -128,15 +128,14 @@ Do not add `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The mobile app should only ship the 
 Enable:
 
 - anonymous auth
-- Google auth
 - email auth
 - email confirmation on for magic-link verification
 
 Add redirect URLs that match the mobile scheme:
 
-- `zeroshelf://`
+- `zeroshelf://**`
 
-If you later add web auth, add the deployed web URL as well.
+New users should use the guest onboarding flow first. Account creation happens on the final onboarding step.
 
 ### Push schema and functions
 

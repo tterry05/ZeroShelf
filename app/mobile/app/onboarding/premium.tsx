@@ -42,7 +42,7 @@ async function selectInventoryMedia() {
 }
 
 export default function PremiumIngredientsRoute() {
-  const { clearError, error, inventoryAttachment, inventoryInput, isBusy, saveInventory, setInventoryAttachment, setInventoryInput, user } =
+  const { clearError, error, inventoryAttachment, inventoryInput, isBusy, premium, saveInventory, setInventoryAttachment, setInventoryInput, user } =
     useAppState();
 
   const [isPickingMedia, setIsPickingMedia] = React.useState(false);
@@ -70,6 +70,11 @@ export default function PremiumIngredientsRoute() {
 
   const handleContinue = React.useCallback(async () => {
     clearError();
+    if (!premium) {
+      router.push("/paywall");
+      return;
+    }
+
     if (!user) {
       router.push("/onboarding/finalize");
       return;
@@ -79,7 +84,7 @@ export default function PremiumIngredientsRoute() {
     if (saved) {
       router.push("/onboarding/finalize");
     }
-  }, [clearError, saveInventory, user]);
+  }, [clearError, premium, saveInventory, user]);
 
   return (
     <ScrollView
@@ -95,108 +100,144 @@ export default function PremiumIngredientsRoute() {
 
       <ScreenHeader
         title="Double-check current ingredients"
-        body="Keep this list separate from your preset. You can stage it now, then confirm it with Gemini after you sign in."
+        body="Current ingredients are a premium planning pass. When unlocked, ZeroShelf can use your real pantry to reduce leftovers."
       />
 
-      <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-          Describe what is in the kitchen
-        </Text>
-        <View
-          style={{
-            backgroundColor: theme.colors.surfaceMuted,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.md,
-            borderWidth: 1,
-            minHeight: 220,
-            padding: theme.spacing.md
-          }}
-        >
-          <TextInput
-            multiline
-            onChangeText={setInventoryInput}
-            placeholder="2 lbs chicken breast, half bag spinach, open jar of pesto, 1 bunch cilantro..."
-            placeholderTextColor={theme.colors.textMuted}
-            style={{
-              color: theme.colors.text,
-              fontFamily: "monospace",
-              fontSize: 15,
-              lineHeight: 24,
-              minHeight: 190,
-              textAlignVertical: "top"
-            }}
-            value={inventoryInput}
-          />
-        </View>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
-          Use this field for a rough list if you already know part of it. You can still add a photo or video below.
-        </Text>
-      </SectionCard>
-
-      <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-          Upload a photo or video
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-          Select a clear pantry shot, fridge shot, or short video walkthrough. We will use Gemini vision to draft the ingredient list for confirmation.
-        </Text>
-        <PrimaryButton
-          label={isPickingMedia ? "Opening Gallery..." : "Upload Photo / Video"}
-          onPress={() => {
-            void handlePickMedia();
-          }}
-          disabled={isPickingMedia || isBusy}
-        />
-        {inventoryAttachment ? (
-          <View
-            style={{
-              backgroundColor: theme.colors.surfaceMuted,
-              borderColor: theme.colors.border,
-              borderRadius: theme.radius.md,
-              borderWidth: 1,
-              gap: theme.spacing.sm,
-              overflow: "hidden",
-              padding: theme.spacing.md
-            }}
-          >
-            {inventoryAttachment.kind === "image" ? (
-              <Image
-                source={{ uri: inventoryAttachment.uri }}
-                style={{
-                  borderRadius: theme.radius.md,
-                  height: 180,
-                  width: "100%"
-                }}
-              />
-            ) : null}
-            <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "700" }}>
-              {attachmentLabel}
+      {!premium ? (
+        <SectionCard>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
+            Premium pantry entry
+          </Text>
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+            This is the paid upgrade path. Premium users can type a pantry list, upload a fridge photo, or add a short video walkthrough.
+          </Text>
+          <View style={{ gap: 8 }}>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+              - bulk ingredient entry
             </Text>
-            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
-              {inventoryAttachment.kind === "video"
-                ? "Video uploads are analyzed for visible ingredients, then you confirm the parsed result."
-                : "Photo uploads are analyzed for visible ingredients, then you confirm the parsed result."}
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+              - photo / video ingredient capture
+            </Text>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+              - pantry-aware recipe completion
             </Text>
           </View>
-        ) : null}
-      </SectionCard>
+          <PrimaryButton
+            label="Unlock Current Ingredients"
+            onPress={() => {
+              router.push("/paywall");
+            }}
+          />
+          <SecondaryButton
+            label="Skip For Now"
+            onPress={() => {
+              router.push("/onboarding/finalize");
+            }}
+          />
+        </SectionCard>
+      ) : (
+        <>
+          <SectionCard>
+            <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
+              Describe what is in the kitchen
+            </Text>
+            <View
+              style={{
+                backgroundColor: theme.colors.surfaceMuted,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radius.md,
+                borderWidth: 1,
+                minHeight: 220,
+                padding: theme.spacing.md
+              }}
+            >
+              <TextInput
+                multiline
+                onChangeText={setInventoryInput}
+                placeholder="2 lbs chicken breast, half bag spinach, open jar of pesto, 1 bunch cilantro..."
+                placeholderTextColor={theme.colors.textMuted}
+                style={{
+                  color: theme.colors.text,
+                  fontFamily: "monospace",
+                  fontSize: 15,
+                  lineHeight: 24,
+                  minHeight: 190,
+                  textAlignVertical: "top"
+                }}
+                value={inventoryInput}
+              />
+            </View>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+              Use this field for a rough list if you already know part of it. You can still add a photo or video below.
+            </Text>
+          </SectionCard>
 
-      <SectionCard>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "700" }}>
-          Review note
-        </Text>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-          Current ingredients stay separate from presets. That means a recipe preset reset can happen later without forcing you to rebuild this list from scratch.
-        </Text>
-      </SectionCard>
+          <SectionCard>
+            <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
+              Upload a photo or video
+            </Text>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+              Select a clear pantry shot, fridge shot, or short video walkthrough. ZeroShelf will draft the ingredient list for confirmation.
+            </Text>
+            <PrimaryButton
+              label={isPickingMedia ? "Opening Gallery..." : "Upload Photo / Video"}
+              onPress={() => {
+                void handlePickMedia();
+              }}
+              disabled={isPickingMedia || isBusy}
+            />
+            {inventoryAttachment ? (
+              <View
+                style={{
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radius.md,
+                  borderWidth: 1,
+                  gap: theme.spacing.sm,
+                  overflow: "hidden",
+                  padding: theme.spacing.md
+                }}
+              >
+                {inventoryAttachment.kind === "image" ? (
+                  <Image
+                    source={{ uri: inventoryAttachment.uri }}
+                    style={{
+                      borderRadius: theme.radius.md,
+                      height: 180,
+                      width: "100%"
+                    }}
+                  />
+                ) : null}
+                <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "700" }}>
+                  {attachmentLabel}
+                </Text>
+                <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
+                  {inventoryAttachment.kind === "video"
+                    ? "Video uploads are analyzed for visible ingredients, then you confirm the parsed result."
+                    : "Photo uploads are analyzed for visible ingredients, then you confirm the parsed result."}
+                </Text>
+              </View>
+            ) : null}
+          </SectionCard>
+
+          <SectionCard>
+            <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "700" }}>
+              Review note
+            </Text>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+              Current ingredients stay separate from presets. That means a recipe preset reset can happen later without forcing you to rebuild this list from scratch.
+            </Text>
+          </SectionCard>
+        </>
+      )}
 
       <View style={{ gap: theme.spacing.md }}>
         <PrimaryButton
-          label={user ? "Analyze Current Ingredients" : "Continue To Sign In"}
+          label={premium ? (user ? "Analyze Current Ingredients" : "Continue To Sign In") : "Unlock Current Ingredients"}
           onPress={() => {
             void handleContinue();
           }}
-          disabled={isBusy || isPickingMedia || (user ? !hasIngredients : false)}
+          disabled={isBusy || isPickingMedia || (premium && user ? !hasIngredients : false)}
         />
         <SecondaryButton
           label="Skip For Now"
@@ -205,14 +246,16 @@ export default function PremiumIngredientsRoute() {
           }}
           disabled={isBusy || isPickingMedia}
         />
-        <SecondaryButton
-          label="Clear Current Ingredients"
-          onPress={() => {
-            setInventoryAttachment(null);
-            setInventoryInput("");
-          }}
-          disabled={isBusy || isPickingMedia}
-        />
+        {premium ? (
+          <SecondaryButton
+            label="Clear Current Ingredients"
+            onPress={() => {
+              setInventoryAttachment(null);
+              setInventoryInput("");
+            }}
+            disabled={isBusy || isPickingMedia}
+          />
+        ) : null}
       </View>
 
       {error ? (

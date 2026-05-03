@@ -39,7 +39,7 @@ The core promise is:
 
 The stitched export defines a very specific product loop:
 
-1. Auth entry with `Sign in with Google` or `Continue as guest`
+1. Auth entry with email/password sign in or `Continue as guest`
 2. Lightweight onboarding for taste, horizon, household size, kitchen baseline, equipment, and a premium pantry teaser
 3. A planner screen centered on compatibility, inventory impact, and `Suggested Additions`
 4. Recipe detail screens that explain `Why this fits your plan`
@@ -136,7 +136,7 @@ Examples:
 
 The app starts with:
 
-- Google sign-in
+- email sign-in
 - guest entry
 
 Guest mode should still create a durable owner identity for drafts and plans. Prefer a device-scoped guest owner id or equivalent anonymous auth pattern so the rest of the system does not need a separate data model.
@@ -162,6 +162,8 @@ Replace the earlier adults / teens / children calorie model with:
 - `appetite_profile enum(low, normal, high)`
 
 That is easier to explain, easier to store, and still supports meal-yield estimation.
+
+New accounts should only be created after onboarding is complete. Guest mode remains the entry point for first-time users.
 
 ## 4.3 Premium pantry teaser
 

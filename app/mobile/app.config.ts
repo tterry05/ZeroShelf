@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
-  plugins: ["expo-router", "expo-secure-store", "expo-web-browser"],
+  plugins: ["expo-router", "expo-secure-store"],
   experiments: {
     typedRoutes: true
   },

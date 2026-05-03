@@ -6,13 +6,14 @@ ZeroShelf is now a real Expo app scaffold backed by Supabase, pgvector, and Gemi
 
 The current product loop is:
 
-1. User signs in with Google or continues as a guest.
-2. User creates a reusable planning preset.
-3. User selects recipes they actually want.
-4. ZeroShelf recommends compatible additions.
-5. User taps `Finish My Plan`.
-6. The backend completes the recipe set, builds a grocery list, and saves an active plan.
-7. User can start the plan, track tasks, and archive it when done.
+1. User signs in with email/password or continues as a guest.
+2. New users finish onboarding as a guest first.
+3. User creates a reusable planning preset.
+4. User selects recipes they actually want.
+5. ZeroShelf recommends compatible additions.
+6. User taps `Finish My Plan`.
+7. The backend completes the recipe set, builds a grocery list, and saves an active plan.
+8. User can start the plan, track tasks, and archive it when done.
 
 This is no longer set up around a Python planner service. The current architecture is Supabase-only on the backend.
 
@@ -53,7 +54,7 @@ Main user-facing screens currently implemented:
 
 Implemented:
 
-- Google OAuth flow
+- email/password flow with magic-link verification on signup
 - guest / anonymous sign-in flow
 - persisted Supabase auth session in Expo
 
@@ -422,12 +423,12 @@ The normalization pieces exist, but a full ingestion system still needs:
 - SKU mapping strategy
 - review / moderation pass for imported recipes
 
-### 4. Configure Google Auth Properly
+### 4. Configure Email Auth Properly
 
 Still needed:
 
-- real Google OAuth credentials
-- correct redirect URIs
+- email auth enabled in Supabase
+- email confirmation turned on
 - end-to-end auth verification on device
 
 ### 5. Connect Premium To Real Billing

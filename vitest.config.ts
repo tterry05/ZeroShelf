@@ -15,10 +15,7 @@ export default defineConfig({
       { find: "@zeroshelf/shared", replacement: toPosix(path.join(mobileShared, "index.ts")) },
       { find: "react-native", replacement: toPosix(path.join(testMocks, "react-native.ts")) },
       { find: "expo-crypto", replacement: toPosix(path.join(testMocks, "expo-crypto.ts")) },
-      { find: "expo-auth-session/build/QueryParams", replacement: toPosix(path.join(testMocks, "expo-auth-session-QueryParams.ts")) },
-      { find: "expo-auth-session", replacement: toPosix(path.join(testMocks, "expo-auth-session.ts")) },
-      { find: "expo-linking", replacement: toPosix(path.join(testMocks, "expo-linking.ts")) },
-      { find: "expo-web-browser", replacement: toPosix(path.join(testMocks, "expo-web-browser.ts")) }
+      { find: "expo-linking", replacement: toPosix(path.join(testMocks, "expo-linking.ts")) }
     ]
   },
   test: {

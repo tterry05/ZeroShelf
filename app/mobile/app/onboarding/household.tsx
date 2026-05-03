@@ -2,7 +2,8 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard } from "@/components/ui";
+import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
+import { type HouseholdMember, createHouseholdMember, estimateHouseholdCalories, formatHouseholdMemberLabel } from "@/lib/household-estimates";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -12,61 +13,13 @@ const mealLabels = {
   dinner: "Dinner"
 } as const;
 
-const appetiteNames = {
-  1: "Light Grazer",
-  2: "Small Plate",
+const appetiteNames: Record<HouseholdMember["appetiteLevel"], string> = {
+  1: "Light",
+  2: "Small",
   3: "Balanced",
   4: "Hungry",
-  5: "Power Eater"
-} as const;
-
-function Stepper({
-  label,
-  value,
-  onDecrement,
-  onIncrement,
-  suffix
-}: {
-  label: string;
-  value: number;
-  onDecrement: () => void;
-  onIncrement: () => void;
-  suffix?: string;
-}) {
-  return (
-    <View style={{ flex: 1, gap: 8, minWidth: 132 }}>
-      <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, fontWeight: "800", letterSpacing: 0.4 }}>
-        {label}
-      </Text>
-      <View
-        style={{
-          alignItems: "center",
-          borderColor: theme.colors.border,
-          borderRadius: theme.radius.md,
-          borderWidth: 1,
-          flexDirection: "row",
-          justifyContent: "space-between",
-          overflow: "hidden"
-        }}
-      >
-        <Pressable onPress={onDecrement} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>
-            -
-          </Text>
-        </Pressable>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontVariant: ["tabular-nums"], fontWeight: "800" }}>
-          {value}
-          {suffix ? ` ${suffix}` : ""}
-        </Text>
-        <Pressable onPress={onIncrement} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>
-            +
-          </Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
+  5: "Very hungry"
+};
 
 function OptionRow<T extends string>({
   options,
@@ -104,17 +57,206 @@ function OptionRow<T extends string>({
   );
 }
 
+function ValueStepper({
+  label,
+  value,
+  onDecrement,
+  onIncrement,
+  suffix
+}: {
+  label: string;
+  value: number;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  suffix?: string;
+}) {
+  return (
+    <View style={{ flex: 1, gap: 8, minWidth: 132 }}>
+      <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, fontWeight: "800", letterSpacing: 0.4 }}>
+        {label}
+      </Text>
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+          borderRadius: theme.radius.md,
+          borderWidth: 1,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          overflow: "hidden"
+        }}
+      >
+        <Pressable onPress={onDecrement} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>
+            -
+          </Text>
+        </Pressable>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontVariant: ["tabular-nums"], fontWeight: "800" }}>
+          {value}
+          {suffix ? ` ${suffix}` : ""}
+        </Text>
+        <Pressable onPress={onIncrement} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>
+            +
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function MemberCard({
+  index,
+  member,
+  onDuplicate,
+  onRemove,
+  onUpdate
+}: {
+  index: number;
+  member: HouseholdMember;
+  onDuplicate: () => void;
+  onRemove: () => void;
+  onUpdate: (patch: Partial<HouseholdMember>) => void;
+}) {
+  const estimatedCalories = estimateHouseholdCalories({
+    ageGroup: member.ageGroup,
+    sex: member.sex,
+    appetiteLevel: member.appetiteLevel
+  });
+
+  return (
+    <SectionCard>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: theme.spacing.sm }}>
+        <View style={{ gap: 6, flex: 1 }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "900" }}>
+            {member.label || formatHouseholdMemberLabel({ ageGroup: member.ageGroup }, index + 1)}
+          </Text>
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 18 }}>
+            Auto-calculated from sex, age, and appetite. You can still fine-tune calories if needed.
+          </Text>
+        </View>
+        <SecondaryButton label="Duplicate" onPress={onDuplicate} />
+      </View>
+
+      <View style={{ gap: theme.spacing.md }}>
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+            Sex
+          </Text>
+          <OptionRow
+            options={[
+              { label: "Male", value: "male" },
+              { label: "Female", value: "female" },
+              { label: "Prefer not to say", value: "unspecified" }
+            ]}
+            value={member.sex}
+            onChange={(sex) => onUpdate({ sex })}
+          />
+        </View>
+
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+            Age band
+          </Text>
+          <OptionRow
+            options={[
+              { label: "Adult", value: "adult" },
+              { label: "Teen", value: "teen" },
+              { label: "Child", value: "child" }
+            ]}
+            value={member.ageGroup}
+            onChange={(ageGroup) => onUpdate({ ageGroup })}
+          />
+        </View>
+
+        <ValueStepper
+          label="Appetite"
+          value={member.appetiteLevel}
+          onDecrement={() => onUpdate({ appetiteLevel: Math.max(1, member.appetiteLevel - 1) as HouseholdMember["appetiteLevel"] })}
+          onIncrement={() => onUpdate({ appetiteLevel: Math.min(5, member.appetiteLevel + 1) as HouseholdMember["appetiteLevel"] })}
+          suffix={appetiteNames[member.appetiteLevel]}
+        />
+
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+            Estimated calories
+          </Text>
+          <View style={{ flexDirection: "row", gap: theme.spacing.sm, flexWrap: "wrap", alignItems: "center" }}>
+            <Metric label="Suggested" value={`${estimatedCalories}`} accent />
+            <ValueStepper
+              label="Custom"
+              value={member.targetDailyEnergyKcal}
+              onDecrement={() => onUpdate({ targetDailyEnergyKcal: Math.max(900, member.targetDailyEnergyKcal - 100) })}
+              onIncrement={() => onUpdate({ targetDailyEnergyKcal: Math.min(4200, member.targetDailyEnergyKcal + 100) })}
+              suffix="kcal"
+            />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: theme.spacing.sm, flexWrap: "wrap" }}>
+          <Pressable
+            onPress={onRemove}
+            style={{
+              backgroundColor: theme.colors.surfaceMuted,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md,
+              borderWidth: 1,
+              paddingHorizontal: 14,
+              paddingVertical: 10
+            }}
+          >
+            <Text selectable style={{ color: theme.colors.text, fontSize: 13, fontWeight: "800" }}>
+              Remove
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </SectionCard>
+  );
+}
+
 export default function HouseholdRoute() {
-  const {
-    addHouseholdMember,
-    error,
-    preset,
-    removeHouseholdMember,
-    setHorizonWeeks,
-    setMealTarget,
-    updateHouseholdMember
-  } = useAppState();
+  const { addHouseholdMember, error, preset, removeHouseholdMember, setHorizonWeeks, setMealTarget, updateHouseholdMember, duplicateHouseholdMember } =
+    useAppState();
+  const [pendingMember, setPendingMember] = React.useState<HouseholdMember | null>(null);
   const weeks = Math.round(preset.horizonDays / 7);
+
+  const beginAddPerson = React.useCallback(() => {
+    setPendingMember(createHouseholdMember({}, preset.householdMembers.length + 1));
+  }, [preset.householdMembers.length]);
+
+  const updatePendingMember = React.useCallback((patch: Partial<HouseholdMember>) => {
+    setPendingMember((current) => {
+      if (!current) {
+        return current;
+      }
+
+      const nextMember = {
+        ...current,
+        ...patch
+      };
+
+      if (patch.targetDailyEnergyKcal == null && (patch.ageGroup != null || patch.sex != null || patch.appetiteLevel != null)) {
+        nextMember.targetDailyEnergyKcal = estimateHouseholdCalories({
+          ageGroup: nextMember.ageGroup,
+          sex: nextMember.sex,
+          appetiteLevel: nextMember.appetiteLevel
+        });
+      }
+
+      return nextMember;
+    });
+  }, []);
+
+  const commitPendingMember = React.useCallback(() => {
+    if (!pendingMember) {
+      return;
+    }
+
+    addHouseholdMember(pendingMember);
+    setPendingMember(null);
+  }, [addHouseholdMember, pendingMember]);
 
   return (
     <ScrollView
@@ -129,13 +271,17 @@ export default function HouseholdRoute() {
       <OnboardingProgress currentStep={2} label="Plan Size" totalSteps={5} />
 
       <ScreenHeader
-        title="Define Your Plan Size"
-        body="Set the planning horizon, the number of meals you want covered, and how many unique recipes should create those meals."
+        eyebrow="Household"
+        title="Set the plan shape"
+        body="Choose the meal horizon, then add each person one at a time so ZeroShelf can estimate calories and copy members easily."
       />
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-          Planning Horizon
+          Planning horizon
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+          Keep the week count short enough to stay useful, long enough to see real ingredient reuse.
         </Text>
         <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
           {[1, 2, 3, 4].map((option) => {
@@ -168,7 +314,10 @@ export default function HouseholdRoute() {
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-          Meal Targets
+          Meal cadence
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+          Adjust how many breakfasts, lunches, and dinners the system should build around your household.
         </Text>
         {(Object.keys(mealLabels) as Array<keyof typeof mealLabels>).map((meal) => (
           <View key={meal} style={{ gap: theme.spacing.sm }}>
@@ -176,13 +325,13 @@ export default function HouseholdRoute() {
               {mealLabels[meal]}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md }}>
-              <Stepper
+              <ValueStepper
                 label="Target meals"
                 value={preset.mealTargets[meal].meals}
                 onDecrement={() => setMealTarget(meal, "meals", preset.mealTargets[meal].meals - 1)}
                 onIncrement={() => setMealTarget(meal, "meals", preset.mealTargets[meal].meals + 1)}
               />
-              <Stepper
+              <ValueStepper
                 label="Unique recipes"
                 value={preset.mealTargets[meal].recipes}
                 onDecrement={() => setMealTarget(meal, "recipes", preset.mealTargets[meal].recipes - 1)}
@@ -203,12 +352,12 @@ export default function HouseholdRoute() {
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-          People & Energy Needs
+          People & calories
         </Text>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
-          Estimated energy requirement is stored as a planning hint. Adjust it if a doctor, dietitian, or fitness plan gives you a better target.
+          Add one person at a time. Choose sex first, then age band, then appetite. ZeroShelf will estimate the calories and let you fine-tune them.
         </Text>
-        {preset.householdMembers.length === 0 ? (
+        {!pendingMember ? (
           <View
             style={{
               backgroundColor: theme.colors.surfaceMuted,
@@ -220,117 +369,110 @@ export default function HouseholdRoute() {
             }}
           >
             <Text selectable style={{ color: theme.colors.text, fontSize: 17, fontWeight: "900" }}>
-              Add Person
+              Add person
             </Text>
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
-              Start by choosing the person type. Sex and appetite come next on the person card.
+              We will start with a clean profile card, then let you fill in the details in the right order.
             </Text>
+            <PrimaryButton label="Add Person" onPress={beginAddPerson} />
           </View>
-        ) : null}
-        {preset.householdMembers.map((member, index) => (
-          <View
-            key={member.id}
-            style={{
-              borderColor: theme.colors.border,
-              borderRadius: theme.radius.md,
-              borderWidth: 1,
-              gap: theme.spacing.sm,
-              padding: theme.spacing.md
-            }}
-          >
-            <View style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}>
-              <Text selectable style={{ color: theme.colors.text, fontSize: 18, fontWeight: "900" }}>
-                {member.label || `Person ${index + 1}`}
-              </Text>
-              {preset.householdMembers.length > 1 ? (
-                <Pressable onPress={() => removeHouseholdMember(member.id)}>
-                  <Text selectable style={{ color: theme.colors.danger, fontSize: 13, fontWeight: "800" }}>
-                    Remove
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <OptionRow
-              options={[
-                { label: "Adult", value: "adult" },
-                { label: "Teen", value: "teen" },
-                { label: "Child", value: "child" }
-              ]}
-              value={member.ageGroup}
-              onChange={(ageGroup) => updateHouseholdMember(member.id, { ageGroup })}
-            />
-            <OptionRow
-              options={[
-                { label: "Female", value: "female" },
-                { label: "Male", value: "male" },
-                { label: "Not set", value: "unspecified" }
-              ]}
-              value={member.sex}
-              onChange={(sex) => updateHouseholdMember(member.id, { sex })}
-            />
-            <Stepper
-              label={`Appetite: ${appetiteNames[member.appetiteLevel]}`}
-              value={member.appetiteLevel}
-              onDecrement={() =>
-                updateHouseholdMember(member.id, {
-                  appetiteLevel: Math.max(1, member.appetiteLevel - 1) as 1 | 2 | 3 | 4 | 5
-                })
-              }
-              onIncrement={() =>
-                updateHouseholdMember(member.id, {
-                  appetiteLevel: Math.min(5, member.appetiteLevel + 1) as 1 | 2 | 3 | 4 | 5
-                })
-              }
-            />
-            <Stepper
-              label="Estimated energy requirement"
-              value={member.targetDailyEnergyKcal}
-              suffix="kcal"
-              onDecrement={() =>
-                updateHouseholdMember(member.id, {
-                  targetDailyEnergyKcal: Math.max(900, member.targetDailyEnergyKcal - 100)
-                })
-              }
-              onIncrement={() =>
-                updateHouseholdMember(member.id, {
-                  targetDailyEnergyKcal: Math.min(4200, member.targetDailyEnergyKcal + 100)
-                })
-              }
-            />
-          </View>
-        ))}
-        <View style={{ gap: theme.spacing.sm }}>
-          <Text selectable style={{ color: theme.colors.text, fontSize: 17, fontWeight: "900" }}>
-            Add Person
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
-            {[
-              { label: "Adult", value: "adult" },
-              { label: "Teen", value: "teen" },
-              { label: "Child", value: "child" }
-            ].map((option) => (
-              <Pressable
-                key={option.value}
-                onPress={() => addHouseholdMember(option.value as "adult" | "teen" | "child")}
-                style={{
-                  alignItems: "center",
-                  backgroundColor: theme.colors.primary,
-                  borderRadius: theme.radius.md,
-                  flexGrow: 1,
-                  paddingHorizontal: theme.spacing.md,
-                  paddingVertical: 14
-                }}
-              >
-                <Text selectable style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
-                  {option.label}
+        ) : (
+          <SectionCard>
+            <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "900" }}>
+              {pendingMember.label}
+            </Text>
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 18 }}>
+              Start with sex, then age band, then appetite.
+            </Text>
+
+            <View style={{ gap: theme.spacing.md }}>
+              <View style={{ gap: theme.spacing.sm }}>
+                <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+                  Sex
                 </Text>
-              </Pressable>
+                <OptionRow
+                  options={[
+                    { label: "Male", value: "male" },
+                    { label: "Female", value: "female" },
+                    { label: "Prefer not to say", value: "unspecified" }
+                  ]}
+                  value={pendingMember.sex}
+                  onChange={(sex) => updatePendingMember({ sex })}
+                />
+              </View>
+
+              <View style={{ gap: theme.spacing.sm }}>
+                <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+                  Age band
+                </Text>
+                <OptionRow
+                  options={[
+                    { label: "Adult", value: "adult" },
+                    { label: "Teen", value: "teen" },
+                    { label: "Child", value: "child" }
+                  ]}
+                  value={pendingMember.ageGroup}
+                  onChange={(ageGroup) => updatePendingMember({ ageGroup })}
+                />
+              </View>
+
+              <ValueStepper
+                label="Appetite"
+                value={pendingMember.appetiteLevel}
+                onDecrement={() =>
+                  updatePendingMember({ appetiteLevel: Math.max(1, pendingMember.appetiteLevel - 1) as HouseholdMember["appetiteLevel"] })
+                }
+                onIncrement={() =>
+                  updatePendingMember({ appetiteLevel: Math.min(5, pendingMember.appetiteLevel + 1) as HouseholdMember["appetiteLevel"] })
+                }
+                suffix={appetiteNames[pendingMember.appetiteLevel]}
+              />
+
+              <View style={{ gap: theme.spacing.sm }}>
+                <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+                  Estimated calories
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: theme.spacing.sm }}>
+                  <Metric label="Suggested" value={`${estimateHouseholdCalories(pendingMember)}`} accent />
+                  <ValueStepper
+                    label="Custom"
+                    value={pendingMember.targetDailyEnergyKcal}
+                    onDecrement={() => updatePendingMember({ targetDailyEnergyKcal: Math.max(900, pendingMember.targetDailyEnergyKcal - 100) })}
+                    onIncrement={() => updatePendingMember({ targetDailyEnergyKcal: Math.min(4200, pendingMember.targetDailyEnergyKcal + 100) })}
+                    suffix="kcal"
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: theme.spacing.sm, flexWrap: "wrap" }}>
+              <PrimaryButton label="Save Person" onPress={commitPendingMember} />
+              <SecondaryButton label="Cancel" onPress={() => setPendingMember(null)} />
+            </View>
+          </SectionCard>
+        )}
+
+        {preset.householdMembers.length > 0 ? (
+          <View style={{ gap: theme.spacing.md }}>
+            {preset.householdMembers.map((member, index) => (
+              <MemberCard
+                key={member.id}
+                index={index}
+                member={member}
+                onDuplicate={() => duplicateHouseholdMember(member.id)}
+                onRemove={() => removeHouseholdMember(member.id)}
+                onUpdate={(patch) => updateHouseholdMember(member.id, patch)}
+              />
             ))}
           </View>
-        </View>
+        ) : (
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+            You need at least one person before ZeroShelf can finish the preset.
+          </Text>
+        )}
       </SectionCard>
 
-      <PrimaryButton label="Next: Kitchen Baseline" onPress={() => router.push("/onboarding/baseline")} />
+      <PrimaryButton label="Next: Kitchen Baseline" onPress={() => router.push("/onboarding/baseline")} disabled={preset.householdMembers.length === 0} />
 
       {error ? (
         <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>

@@ -74,19 +74,12 @@ npm run build:ios:production
 
 ## Auth Setup
 
-For Google auth:
-
-- Enable Google provider in Supabase.
-- Use a Google OAuth client of type `Web application`.
-- Put the Supabase callback URL in Google redirect URIs.
-- Allow `zeroshelf://**` in Supabase redirect URLs.
-- Test the flow in a development build or standalone app, not Expo Go.
-
 For email/password auth:
 
 - Keep email auth enabled in Supabase.
 - Leave email confirmation on so new accounts verify through the magic-link email.
 - Allow `zeroshelf://**` in Supabase redirect URLs.
+- New users should finish onboarding as a guest before creating an account at the final step.
 - Test the flow in a development build or standalone app, not Expo Go.
 
 ## USDA Import Status

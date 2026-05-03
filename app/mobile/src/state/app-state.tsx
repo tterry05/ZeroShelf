@@ -4,10 +4,8 @@ import type {
   Recipe,
   RecipeGoalTag
 } from "@zeroshelf/shared";
-import { makeRedirectUri } from "expo-auth-session";
 import { configureStore, createSlice, type Middleware, type PayloadAction } from "@reduxjs/toolkit";
 import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
 import { Provider, useDispatch, useSelector } from "react-redux";
 import type { User } from "@supabase/supabase-js";
 import React from "react";
@@ -45,6 +43,7 @@ import {
   toggleTask
 } from "@/lib/api";
 import { parseAuthRedirectUrl } from "@/lib/auth-url";
+import { createHouseholdMember, estimateHouseholdCalories, formatHouseholdMemberLabel } from "@/lib/household-estimates";
 import type { AgentTraceContext } from "@/lib/agent-logger";
 import {
   createTraceContext,
@@ -57,14 +56,8 @@ import {
 import { cuisineOptions, defaultPreset, dietaryOptions, recipeGoalOptions } from "@/lib/defaults";
 import { revenueCatConfigured, supabase } from "@/lib/supabase";
 
-WebBrowser.maybeCompleteAuthSession();
-
 type CompletionResult = "completed" | "premium_required" | "failed";
-
-type EmailAuthResult = {
-  signedIn: boolean;
-  verificationSent: boolean;
-};
+type EmailAuthResult = { signedIn: boolean; verificationSent: boolean };
 
 type InventoryAttachment = {
   base64: string;
@@ -111,7 +104,10 @@ type AppStateValue = {
   reportRecipeSource: (recipeId: string) => Promise<void>;
   saveInventory: () => Promise<boolean>;
   savePreset: () => Promise<boolean>;
-  addHouseholdMember: (ageGroup: PlannerPresetState["householdMembers"][number]["ageGroup"]) => void;
+  addHouseholdMember: (
+    member?: Partial<PlannerPresetState["householdMembers"][number]>
+  ) => void;
+  duplicateHouseholdMember: (memberId: string) => void;
   removeHouseholdMember: (memberId: string) => void;
   setEaterCount: (count: number) => void;
   setHorizonWeeks: (weeks: number) => void;
@@ -130,7 +126,6 @@ type AppStateValue = {
   ) => void;
   signInWithEmailPassword: (email: string, password: string) => Promise<boolean>;
   signInAsGuest: () => Promise<boolean>;
-  signInWithGoogle: () => Promise<boolean>;
   signUpWithEmailPassword: (email: string, password: string) => Promise<EmailAuthResult>;
   signOut: () => Promise<void>;
   startPlan: () => Promise<void>;
@@ -226,10 +221,7 @@ function summarizeState(state: AppStateSlice) {
 }
 
 function getAuthRedirectUri() {
-  return makeRedirectUri({
-    path: "auth/callback",
-    scheme: "zeroshelf"
-  });
+  return Linking.createURL("auth/callback");
 }
 
 function toggleListItem<T extends string>(items: T[], value: T) {
@@ -757,10 +749,6 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     });
 
     const urlSubscription = Linking.addEventListener("url", ({ url }) => {
-      if (url.includes("+expo-auth-session")) {
-        return;
-      }
-
       void createSessionFromUrl(url).catch((nextError) => {
         dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to finish authentication.")));
       });
@@ -902,81 +890,6 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     },
     [applyActionError, dispatch]
   );
-
-  const signInWithGoogle = React.useCallback(async () => {
-    const trace = createTraceContext("auth.sign_in_google", "ui.action");
-    dispatch(appSlice.actions.setBusyAction("auth"));
-    dispatch(appSlice.actions.setError(null));
-
-    try {
-      const signedIn = await runTraceStep(
-        {
-          eventName: "sign_in_google",
-          source: "auth",
-          stage: "oauth",
-          trace
-        },
-        async () => {
-          const redirectTo = getAuthRedirectUri();
-
-          const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-              redirectTo,
-              skipBrowserRedirect: true,
-              queryParams: {
-                access_type: "offline",
-                prompt: "consent"
-              }
-            }
-          });
-
-          if (oauthError) {
-            throw oauthError;
-          }
-
-          if (!data?.url) {
-            throw new Error("Google sign-in URL was not returned.");
-          }
-
-          const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-          if ("url" in result && result.url) {
-            await createSessionFromUrl(result.url);
-            return true;
-          }
-
-          const { data: sessionData } = await supabase.auth.getSession();
-          if (sessionData.session) {
-            logFallbackEvent({
-              eventName: "sign_in_google_session_after_browser",
-              fallback: {
-                resultType: result.type
-              },
-              source: "auth",
-              trace
-            });
-            return true;
-          }
-
-          logFallbackEvent({
-            eventName: "sign_in_google_browser_result",
-            fallback: {
-              resultType: result.type
-            },
-            source: "auth",
-            trace
-          });
-          return false;
-        }
-      );
-      return Boolean(signedIn);
-    } catch (nextError) {
-      applyActionError(trace, nextError, "Unable to sign in with Google.", "sign_in_google_failed");
-      return false;
-    } finally {
-      dispatch(appSlice.actions.setBusyAction(null));
-    }
-  }, [applyActionError, dispatch]);
 
   const signOut = React.useCallback(async () => {
     const trace = createTraceContext("auth.sign_out", "ui.action", { userId: user?.id ?? null });
@@ -1262,22 +1175,13 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       planDetails: currentPlan?.finishedPlan ?? null,
       planSelectedRecipes: currentPlan?.selectedRecipes ?? [],
       planSystemRecipes: currentPlan?.systemRecipes ?? [],
-      addHouseholdMember(ageGroup) {
+      addHouseholdMember(memberOverrides = {}) {
         presetDirtyRef.current = true;
         const nextIndex = preset.householdMembers.length + 1;
+        const nextMember = createHouseholdMember(memberOverrides, nextIndex);
         dispatch(
           appSlice.actions.patchPreset({
-            householdMembers: [
-              ...preset.householdMembers,
-              {
-                id: `member-${Date.now()}`,
-                label: `Person ${nextIndex}`,
-                ageGroup,
-                sex: "unspecified",
-                appetiteLevel: 3,
-                targetDailyEnergyKcal: 2200
-              }
-            ],
+            householdMembers: [...preset.householdMembers, nextMember],
             eaterCount: preset.householdMembers.length + 1
           })
         );
@@ -1349,19 +1253,49 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         dispatch(
           appSlice.actions.patchPreset({
             householdMembers: preset.householdMembers.map((member) =>
-              member.id === memberId
-                ? {
-                    ...member,
-                    ...patch
-                  }
-                : member
+              member.id !== memberId
+                ? member
+                : (() => {
+                    const nextMember = {
+                      ...member,
+                      ...patch
+                    };
+
+                    if (patch.targetDailyEnergyKcal == null) {
+                      nextMember.targetDailyEnergyKcal = estimateHouseholdCalories({
+                        ageGroup: nextMember.ageGroup,
+                        sex: nextMember.sex,
+                        appetiteLevel: nextMember.appetiteLevel
+                      });
+                    }
+
+                    if (patch.label == null && patch.ageGroup != null && member.label.startsWith(member.ageGroup.charAt(0).toUpperCase())) {
+                      nextMember.label = formatHouseholdMemberLabel({ ageGroup: nextMember.ageGroup }, preset.householdMembers.indexOf(member) + 1);
+                    }
+
+                    return nextMember;
+                  })()
             )
+          })
+        );
+      },
+      duplicateHouseholdMember(memberId) {
+        const sourceMember = preset.householdMembers.find((member) => member.id === memberId);
+        if (!sourceMember) {
+          return;
+        }
+
+        presetDirtyRef.current = true;
+        const nextIndex = preset.householdMembers.length + 1;
+        dispatch(
+          appSlice.actions.patchPreset({
+            householdMembers: [...preset.householdMembers, createHouseholdMember(sourceMember, nextIndex)],
+            eaterCount: preset.householdMembers.length + 1
           })
         );
       },
       signInAsGuest,
       signInWithEmailPassword,
-      signInWithGoogle,
       signUpWithEmailPassword,
       signOut,
       startPlan: startPlanAction,
@@ -1420,7 +1354,6 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       selectedRecipes,
       signInAsGuest,
       signInWithEmailPassword,
-      signInWithGoogle,
       signUpWithEmailPassword,
       signOut,
       sourceReportCount,

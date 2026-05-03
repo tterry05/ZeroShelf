@@ -4,7 +4,9 @@ import React from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 
 import { ScreenHeader, SecondaryButton } from "@/components/ui";
+import { savePreset } from "@/lib/api";
 import { parseAuthRedirectUrl } from "@/lib/auth-url";
+import { clearPendingOnboardingSetup, readPendingOnboardingSetup } from "@/lib/pending-onboarding-setup";
 import { supabase } from "@/lib/supabase";
 import { theme } from "@/lib/theme";
 
@@ -73,6 +75,16 @@ export default function AuthCallbackRoute() {
           if (sessionError) {
             throw sessionError;
           }
+        }
+
+        const pendingSetup = await readPendingOnboardingSetup();
+        if (pendingSetup) {
+          await savePreset(pendingSetup.preset);
+          await clearPendingOnboardingSetup();
+          if (active) {
+            router.replace("/planner");
+          }
+          return;
         }
 
         if (active) {
