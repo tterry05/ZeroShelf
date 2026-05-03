@@ -9,7 +9,7 @@ Deno.test("parse-inventory returns 400 for missing rawText", async () => {
   const response = await handler(jsonRequest("http://localhost", { presetId: null }));
   assertEquals(response.status, 400);
   const payload = await readJson<{ error: string }>(response);
-  assertEquals(payload.error, "rawText is required");
+  assertEquals(payload.error, "rawText or attachment is required");
 });
 
 Deno.test("parse-inventory rejects non-premium users", async () => {

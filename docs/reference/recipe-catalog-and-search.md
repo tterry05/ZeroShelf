@@ -199,7 +199,7 @@ Keep one embedding model across the whole catalog, but use two differently forma
 The repo now includes:
 
 ```bash
-npm run semantic-search:smoke
+npm run import:verify
 ```
 
 What it does:
@@ -231,23 +231,24 @@ Acceptance criteria for the first live catalog:
 
 ## First implementation sequence
 
-1. import a raw TheMealDB snapshot into a local JSON artifact
-2. filter to recipes with external source URLs
+1. discover recipe URLs from a permitted source
+2. fetch pages and extract `schema.org/Recipe` JSON-LD
 3. map them into `recipe_sources`, `recipes`, and `recipe_ingredients`
 4. enrich `dish_type_tags`, `goal_tags`, and `meal_role`
 5. normalize ingredients where confidence is acceptable
 6. let embedding triggers run
-7. run the semantic-search smoke suite
+7. verify the import and embedding queue state
 8. manually inspect top-match behavior in the planner UI
 
 ## What to build next
 
-The repo still needs an actual importer. The recommended implementation is:
+The repo still needs an actual importer. The active implementation is:
 
-- `scripts/import-themealdb.mjs`
+- `scripts/import-scraped-recipes.mjs`
 
 Responsibilities:
 
+- discover recipe URLs from sitemap, WordPress REST, or a curated URL file
 - fetch source records
 - transform fields into ZeroShelf shape
 - reject low-quality records

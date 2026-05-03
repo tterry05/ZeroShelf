@@ -263,7 +263,7 @@ npm run verify
 Live semantic search check after Supabase is deployed:
 
 ```bash
-npm run semantic-search:smoke
+npm run import:verify
 ```
 
 ## What still needs implementation

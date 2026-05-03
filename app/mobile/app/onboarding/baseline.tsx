@@ -78,7 +78,7 @@ export default function BaselineRoute() {
         </View>
       </SectionCard>
 
-      <PrimaryButton label="Next: Premium Ingredients" onPress={() => router.push("/onboarding/premium")} />
+      <PrimaryButton label="Next: Current Ingredients" onPress={() => router.push("/onboarding/premium")} />
 
       {error ? (
         <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>

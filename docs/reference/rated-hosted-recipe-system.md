@@ -1,6 +1,6 @@
 # Rated Hosted Recipe System
 
-Superseded note: Punchfork is no longer the active import source because it is too expensive for this phase. Use [operations/recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>) for the current TheMealDB import path.
+Current recipe import runs through the scrape pipeline documented in [operations/scrape-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/scrape-import-runbook.md>).
 
 This is the current design for the recipe quality and hosting layer in ZeroShelf.
 
@@ -16,16 +16,11 @@ The recipe system should do three things at the same time:
 
 ### Discovery and quality signal
 
-Use **Punchfork** as the import feed because it gives us:
-
-- a `rating` field on a `1-100` scale
-- `top` and `trending` search modes
-- trusted publisher attribution
-- canonical publisher URLs
+Use permitted recipe publishers as the import feed. The active importer discovers URLs from sitemaps, WordPress REST endpoints, or curated lists, then extracts Schema.org `Recipe` JSON-LD.
 
 ### Hosted recipe content
 
-After pulling a Punchfork result, fetch the linked publisher page and extract `schema.org/Recipe` JSON-LD when it exists.
+After discovering a recipe URL, fetch the linked publisher page and extract `schema.org/Recipe` JSON-LD when it exists.
 
 That scrape layer is what powers the ZeroShelf-hosted recipe page:
 

@@ -38,9 +38,21 @@ function getTestStub<T extends (...args: any[]) => any>(name: string) {
   return stubs?.get(name) as T | undefined;
 }
 
+type GeminiUserPart =
+  | {
+      text: string;
+    }
+  | {
+      inlineData: {
+        data: string;
+        mimeType: string;
+      };
+    };
+
 export async function callGeminiJson<T>({
   systemInstruction,
   userPrompt,
+  userParts,
   responseJsonSchema,
   model = primaryModel(),
   thinkingLevel = "minimal",
@@ -48,6 +60,7 @@ export async function callGeminiJson<T>({
 }: {
   systemInstruction: string;
   userPrompt: string;
+  userParts?: GeminiUserPart[];
   responseJsonSchema: Record<string, unknown>;
   model?: string;
   thinkingLevel?: "minimal" | "low" | "medium" | "high";
@@ -58,6 +71,7 @@ export async function callGeminiJson<T>({
     return await stub({
       systemInstruction,
       userPrompt,
+      userParts,
       responseJsonSchema,
       model,
       thinkingLevel,
@@ -80,7 +94,7 @@ export async function callGeminiJson<T>({
       contents: [
         {
           role: "user",
-          parts: [{ text: userPrompt }]
+          parts: userParts && userParts.length > 0 ? userParts : [{ text: userPrompt }]
         }
       ],
       generationConfig: {

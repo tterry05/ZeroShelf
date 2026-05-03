@@ -68,6 +68,7 @@ type RecipeRow = {
   title: string;
   summary: string | null;
   image_url: string | null;
+  cached_image_url: string | null;
   source_url: string;
   source_name: string;
   publisher_name: string | null;
@@ -144,6 +145,14 @@ type RecommendationRankRow = {
   fit_summary: string | null;
   reason_json: CompatibilityReason[] | null;
 };
+
+function coerceCompatibilityReasons(value: unknown): CompatibilityReason[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  return value as CompatibilityReason[];
+}
 
 type DraftRecipeRow = {
   recipe_id: string;
@@ -477,6 +486,7 @@ function mapRecipeRow(
     sourceCategory: row.source_category,
     sourceArea: row.source_area,
     imageUrl:
+      row.cached_image_url ??
       row.image_url ??
       "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=1200&q=80",
     prepTimeMinutes: row.total_time_minutes ?? (row.prep_time_minutes ?? 0) + (row.cook_time_minutes ?? 0),
@@ -529,6 +539,7 @@ async function fetchRecipeRowsByIds(recipeIds: string[]) {
       title,
       summary,
       image_url,
+      cached_image_url,
       source_url,
       source_name,
       publisher_name,
@@ -711,8 +722,8 @@ async function fetchRankedRecommendationRows(
   }
 
   const { data, error } = await supabase.rpc("rank_recipe_candidates", {
-    p_ingredient_query_embedding: ingredientEmbedding,
-    p_style_query_embedding: styleEmbedding,
+    p_ingredient_query_embedding: ingredientEmbedding as unknown as string,
+    p_style_query_embedding: styleEmbedding as unknown as string,
     p_selected_recipe_ids: draft.selectedRecipeIds,
     p_inventory_ingredient_ids: inventorySnapshot?.ingredientIds ?? [],
     p_baseline_items: preset.baselineItems,
@@ -722,7 +733,10 @@ async function fetchRankedRecommendationRows(
   });
 
   throwIfError(error, "Unable to rank recommendation candidates");
-  return asArray<RecommendationRankRow>(data);
+  return asArray<any>(data).map((row) => ({
+    ...row,
+    reason_json: coerceCompatibilityReasons(row.reason_json)
+  })) as RecommendationRankRow[];
 }
 
 export async function ensureUserEntitlement(trace?: AgentTraceContext) {
@@ -831,7 +845,7 @@ export async function savePreset(preset: PlannerPresetState, trace?: AgentTraceC
     async () => {
       const { data, error } = await supabase
         .rpc("upsert_current_preset", {
-          p_preset_id: preset.id,
+          p_preset_id: preset.id as string,
           p_name: preset.name,
           p_horizon_days: preset.horizonDays,
           p_target_recipe_count: preset.targetRecipeCount,
@@ -958,13 +972,10 @@ export async function removeRecipeFromDraft(draftId: string, recipeId: string) {
   throwIfError(error, "Unable to remove recipe from draft");
 }
 
-export async function fetchLatestInventorySnapshot(presetId?: string | null, trace?: AgentTraceContext) {
+export async function fetchLatestInventorySnapshot(trace?: AgentTraceContext) {
   return runTraceStep(
     {
       eventName: "fetch_latest_inventory_snapshot",
-      payload: {
-        presetId: presetId ?? null
-      },
       source: "api.query",
       stage: "inventory",
       trace
@@ -977,10 +988,6 @@ export async function fetchLatestInventorySnapshot(presetId?: string | null, tra
         .eq("parse_status", "completed")
         .order("created_at", { ascending: false })
         .limit(1);
-
-      if (presetId) {
-        query = query.eq("preset_id", presetId);
-      }
 
       const { data: snapshotRow, error: snapshotError } = await query.maybeSingle();
       throwIfError(snapshotError, "Unable to load inventory snapshot");
@@ -1010,13 +1017,27 @@ export async function fetchLatestInventorySnapshot(presetId?: string | null, tra
   );
 }
 
-export async function parseInventory(rawText: string, presetId?: string | null, trace?: AgentTraceContext) {
+type InventoryAttachmentPayload = {
+  base64: string;
+  kind: "image" | "video";
+  mimeType: string;
+  name: string | null;
+  uri: string;
+};
+
+export async function parseInventory(
+  input: {
+    attachment?: InventoryAttachmentPayload | null;
+    rawText: string;
+  },
+  trace?: AgentTraceContext
+) {
   return runTraceStep(
     {
       eventName: "parse_inventory",
       payload: {
-        presetId: presetId ?? null,
-        rawTextLength: rawText.length
+        hasAttachment: Boolean(input.attachment),
+        rawTextLength: input.rawText.length
       },
       source: "api.function",
       stage: "inventory",
@@ -1025,8 +1046,8 @@ export async function parseInventory(rawText: string, presetId?: string | null, 
     async () => {
       const { data, error } = await supabase.functions.invoke("parse-inventory", {
         body: {
-          rawText,
-          presetId: presetId ?? null
+          attachment: input.attachment ?? null,
+          rawText: input.rawText
         }
       });
 
@@ -1413,8 +1434,8 @@ export async function toggleTask(taskId: string, shouldComplete: boolean, trace?
       trace
     },
     async () => {
-      const payload = shouldComplete
-        ? { status: "completed", completed_at: new Date().toISOString() }
+      const payload: { status: "pending" | "done"; completed_at: string | null } = shouldComplete
+        ? { status: "done", completed_at: new Date().toISOString() }
         : { status: "pending", completed_at: null };
 
       const { error } = await supabase

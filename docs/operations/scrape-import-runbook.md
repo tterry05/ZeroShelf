@@ -82,8 +82,11 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-jwt>
 - Each recipe has at least 3 ingredient rows
 - Embeddings can be drained by the deployed queue worker after ingestion
 
+## Image Cache
+
+Recipe hero images are now cached in Supabase Storage and the app prefers `catalog.recipes.cached_image_url` when present.
+
 ## Notes
 
 - Only ingest sources you have permission to use in production.
 - JSON-LD coverage varies by publisher. The importer will skip pages that do not expose a usable Schema.org `Recipe`.
-

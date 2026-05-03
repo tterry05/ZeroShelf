@@ -299,7 +299,7 @@ describe("api service functions", () => {
       error: null
     });
 
-    const result = await parseInventory("milk");
+    const result = await parseInventory({ rawText: "milk" });
     expect(result.snapshotId).toBe("snap-1");
   });
 

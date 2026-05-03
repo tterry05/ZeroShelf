@@ -8,8 +8,28 @@ import { useAppState } from "@/state/app-state";
 
 export default function FinalizePresetRoute() {
   const { error, isBusy, preset, savePreset, signInWithGoogle, user } = useAppState();
-  const isGuest = Boolean(user && ((user as typeof user & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous"));
+  const isGuest = !user || Boolean((user as typeof user & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous");
+  const [pendingSaveAfterSignin, setPendingSaveAfterSignin] = React.useState(false);
   const needsPerson = preset.householdMembers.length === 0;
+
+  React.useEffect(() => {
+    if (!pendingSaveAfterSignin || !user) {
+      return;
+    }
+
+    setPendingSaveAfterSignin(false);
+    void (async () => {
+      if (needsPerson) {
+        router.push("/onboarding/household");
+        return;
+      }
+
+      const saved = await savePreset();
+      if (saved) {
+        router.replace("/planner");
+      }
+    })();
+  }, [needsPerson, pendingSaveAfterSignin, savePreset, user]);
 
   return (
     <ScrollView
@@ -55,11 +75,15 @@ export default function FinalizePresetRoute() {
       </SectionCard>
 
       <PrimaryButton
-        label={isBusy ? "Working..." : isGuest ? "Create Account To Start Selecting" : "Save Setup & Start Selecting"}
+        label={isBusy ? "Working..." : isGuest ? "Create Account & Save Setup" : "Save Setup & Start Selecting"}
         onPress={() => {
           void (async () => {
             if (isGuest) {
-              await signInWithGoogle();
+              setPendingSaveAfterSignin(true);
+              const signedIn = await signInWithGoogle();
+              if (!signedIn) {
+                setPendingSaveAfterSignin(false);
+              }
               return;
             }
 

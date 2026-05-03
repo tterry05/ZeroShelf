@@ -113,6 +113,7 @@ export default function AccountRoute() {
 
       {!premium ? <SecondaryButton label="Premium Status" onPress={() => router.push("/paywall")} /> : null}
       <SecondaryButton label="Back To Planner" onPress={() => router.push("/planner")} />
+      <SecondaryButton label="Manage Current Ingredients" onPress={() => router.push("/onboarding/premium")} />
       <SecondaryButton
         label={isBusy ? "Signing Out..." : "Sign Out"}
         onPress={() => {

@@ -4,6 +4,7 @@ import type {
   Recipe,
   RecipeGoalTag
 } from "@zeroshelf/shared";
+import { makeRedirectUri } from "expo-auth-session";
 import { configureStore, createSlice, type Middleware, type PayloadAction } from "@reduxjs/toolkit";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import * as Linking from "expo-linking";
@@ -60,6 +61,14 @@ WebBrowser.maybeCompleteAuthSession();
 
 type CompletionResult = "completed" | "premium_required" | "failed";
 
+type InventoryAttachment = {
+  base64: string;
+  kind: "image" | "video";
+  mimeType: string;
+  name: string | null;
+  uri: string;
+};
+
 type AppStateValue = {
   archivedPlans: ArchivedPlanSummary[];
   authReady: boolean;
@@ -69,6 +78,7 @@ type AppStateValue = {
   error: string | null;
   freePlanUsed: boolean;
   inventoryInput: string;
+  inventoryAttachment: InventoryAttachment | null;
   inventorySnapshot: InventorySnapshotState | null;
   isBusy: boolean;
   isRefreshing: boolean;
@@ -94,13 +104,14 @@ type AppStateValue = {
   refresh: () => Promise<void>;
   removeRecipe: (recipeId: string) => Promise<void>;
   reportRecipeSource: (recipeId: string) => Promise<void>;
-  saveInventory: () => Promise<void>;
+  saveInventory: () => Promise<boolean>;
   savePreset: () => Promise<boolean>;
   addHouseholdMember: (ageGroup: PlannerPresetState["householdMembers"][number]["ageGroup"]) => void;
   removeHouseholdMember: (memberId: string) => void;
   setEaterCount: (count: number) => void;
   setHorizonWeeks: (weeks: number) => void;
   setInventoryInput: (value: string) => void;
+  setInventoryAttachment: (value: InventoryAttachment | null) => void;
   setMealTarget: (
     meal: keyof PlannerPresetState["mealTargets"],
     field: keyof PlannerPresetState["mealTargets"]["breakfast"],
@@ -113,7 +124,7 @@ type AppStateValue = {
     patch: Partial<PlannerPresetState["householdMembers"][number]>
   ) => void;
   signInAsGuest: () => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   startPlan: () => Promise<void>;
   toggleBaselineItem: (item: string) => void;
@@ -134,6 +145,7 @@ type AppStateSlice = {
   entitlement: EntitlementState | null;
   error: string | null;
   inventoryInput: string;
+  inventoryAttachment: InventoryAttachment | null;
   inventorySnapshot: InventorySnapshotState | null;
   isRefreshing: boolean;
   onboardingOptions: OnboardingOptions;
@@ -193,6 +205,8 @@ function summarizeState(state: AppStateSlice) {
     currentPlanStatus: state.currentPlan?.status ?? null,
     draftId: state.draft?.id ?? null,
     error: state.error,
+    inventoryAttachmentKind: state.inventoryAttachment?.kind ?? null,
+    inventoryAttachmentName: state.inventoryAttachment?.name ?? null,
     inventorySnapshotId: state.inventorySnapshot?.id ?? null,
     isRefreshing: state.isRefreshing,
     presetId: state.preset.id,
@@ -275,6 +289,7 @@ const initialState: AppStateSlice = {
   entitlement: null,
   error: null,
   inventoryInput: "",
+  inventoryAttachment: null,
   inventorySnapshot: null,
   isRefreshing: false,
   onboardingOptions: {
@@ -304,7 +319,6 @@ const appSlice = createSlice({
     },
     clearPlanningData(state) {
       state.draft = null;
-      state.inventorySnapshot = null;
       state.selectedRecipes = [];
       state.recommendations = [];
       state.currentPlan = null;
@@ -326,6 +340,7 @@ const appSlice = createSlice({
       state.entitlement = null;
       state.error = null;
       state.inventoryInput = "";
+      state.inventoryAttachment = null;
       state.inventorySnapshot = null;
       state.isRefreshing = false;
       state.preset = resetPreset();
@@ -357,6 +372,9 @@ const appSlice = createSlice({
     },
     setInventoryInput(state, action: PayloadAction<string>) {
       state.inventoryInput = action.payload;
+    },
+    setInventoryAttachment(state, action: PayloadAction<InventoryAttachment | null>) {
+      state.inventoryAttachment = action.payload;
     },
     setInventorySnapshot(state, action: PayloadAction<InventorySnapshotState | null>) {
       state.inventorySnapshot = action.payload;
@@ -446,6 +464,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     draft,
     entitlement,
     error,
+    inventoryAttachment,
     inventoryInput,
     inventorySnapshot,
     isRefreshing,
@@ -517,10 +536,11 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
 
     try {
       const activeTrace = trace ?? createTraceContext("app.refresh", "ui.action", { userId: user.id });
-      const [entitlementRow, onboardingOptionRows, latestPreset] = await Promise.all([
+      const [entitlementRow, onboardingOptionRows, latestPreset, latestInventory] = await Promise.all([
         ensureUserEntitlement(activeTrace),
         fetchOnboardingOptions(activeTrace),
-        fetchLatestPreset(activeTrace)
+        fetchLatestPreset(activeTrace),
+        fetchLatestInventorySnapshot(activeTrace)
       ]);
 
       dispatch(appSlice.actions.setEntitlement(entitlementRow));
@@ -531,10 +551,15 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           dispatch(appSlice.actions.setPreset(resetPreset()));
         }
         dispatch(appSlice.actions.clearPlanningData());
+        dispatch(appSlice.actions.setInventorySnapshot(latestInventory));
+        if (!inventoryEditedRef.current) {
+          dispatch(appSlice.actions.setInventoryInput(latestInventory?.rawInputText ?? ""));
+        }
         logFallbackEvent({
           eventName: "refresh_no_preset",
           fallback: {
             clearPlanningData: true,
+            inventoryPreserved: true,
             presetReset: !presetDirtyRef.current
           },
           source: "ui.action",
@@ -547,10 +572,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         dispatch(appSlice.actions.setPreset(clonePreset(latestPreset)));
       }
 
-      const [draftId, latestInventory] = await Promise.all([
-        ensureActiveDraft(latestPreset.id as string, latestPreset.targetRecipeCount, activeTrace),
-        fetchLatestInventorySnapshot(latestPreset.id, activeTrace)
-      ]);
+      const draftId = await ensureActiveDraft(latestPreset.id as string, latestPreset.targetRecipeCount, activeTrace);
 
       const activeDraft = await fetchDraft(draftId, activeTrace);
       dispatch(appSlice.actions.setDraft(activeDraft));
@@ -745,24 +767,29 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     try {
       await runTraceStep(
         {
-          eventName: "sign_in_anonymously",
+          eventName: "start_guest_flow",
           source: "auth",
           stage: "session",
           trace
         },
         async () => {
-          const { error: signInError } = await supabase.auth.signInAnonymously();
-          if (signInError) {
-            throw signInError;
+          if (user) {
+            const { error: signOutError } = await supabase.auth.signOut();
+            if (signOutError) {
+              throw signOutError;
+            }
           }
         }
       );
+      resetAppState();
+      dispatch(appSlice.actions.setUser(null));
+      dispatch(appSlice.actions.setAuthReady(true));
     } catch (nextError) {
       applyActionError(trace, nextError, "Unable to start a guest session.", "sign_in_guest_failed");
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [applyActionError, dispatch]);
+  }, [applyActionError, dispatch, resetAppState, user]);
 
   const signInWithGoogle = React.useCallback(async () => {
     const trace = createTraceContext("auth.sign_in_google", "ui.action");
@@ -770,7 +797,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await runTraceStep(
+      const signedIn = await runTraceStep(
         {
           eventName: "sign_in_google",
           source: "auth",
@@ -778,7 +805,10 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           trace
         },
         async () => {
-          const redirectTo = process.env.EXPO_OS === "web" ? Linking.createURL("auth/callback") : "zeroshelf://auth/callback";
+          const redirectTo = makeRedirectUri({
+            path: "auth/callback",
+            scheme: "zeroshelf"
+          });
 
           const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: "google",
@@ -801,9 +831,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           }
 
           const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-          if (result.type === "success") {
+          if ("url" in result && result.url) {
             await createSessionFromUrl(result.url);
-            return;
+            return true;
           }
 
           logFallbackEvent({
@@ -814,10 +844,13 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
             source: "auth",
             trace
           });
+          return false;
         }
       );
+      return Boolean(signedIn);
     } catch (nextError) {
       applyActionError(trace, nextError, "Unable to sign in with Google.", "sign_in_google_failed");
+      return false;
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
@@ -876,27 +909,37 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
   }, [applyActionError, dispatch, preset, refresh, user]);
 
   const saveInventoryState = React.useCallback(async () => {
-    if (!user || !preset.id || !inventoryInput.trim()) {
-      return;
+    if (!user || (!inventoryInput.trim() && !inventoryAttachment)) {
+      return false;
     }
 
     const trace = createTraceContext("inventory.parse", "ui.action", {
       inventoryTextLength: inventoryInput.trim().length,
+      hasAttachment: Boolean(inventoryAttachment),
       presetId: preset.id
     });
     dispatch(appSlice.actions.setBusyAction("inventory"));
     dispatch(appSlice.actions.setError(null));
 
     try {
-      await parseInventory(inventoryInput.trim(), preset.id, trace);
+      await parseInventory(
+        {
+          rawText: inventoryInput.trim(),
+          attachment: inventoryAttachment
+        },
+        trace
+      );
       inventoryEditedRef.current = false;
+      dispatch(appSlice.actions.setInventoryAttachment(null));
       await refresh(trace);
+      return true;
     } catch (nextError) {
       applyActionError(trace, nextError, "Unable to parse current ingredients.", "parse_inventory_failed");
+      return false;
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
-  }, [applyActionError, dispatch, inventoryInput, preset.id, refresh, user]);
+  }, [applyActionError, dispatch, inventoryAttachment, inventoryInput, preset.id, refresh, user]);
 
   const addRecipe = React.useCallback(async (recipeId: string) => {
     if (!draft) {
@@ -1077,6 +1120,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       draft,
       error,
       freePlanUsed: premiumSummary.freePlanUsed,
+      inventoryAttachment,
       inventoryInput,
       inventorySnapshot,
       isBusy: busyAction !== null,
@@ -1146,6 +1190,10 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       setInventoryInput(value) {
         inventoryEditedRef.current = true;
         dispatch(appSlice.actions.setInventoryInput(value));
+      },
+      setInventoryAttachment(value) {
+        inventoryEditedRef.current = true;
+        dispatch(appSlice.actions.setInventoryAttachment(value));
       },
       setMealTarget(meal, field, value) {
         presetDirtyRef.current = true;
@@ -1230,6 +1278,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       error,
       finishPlanEarlyAction,
       getRecipeById,
+      inventoryAttachment,
       inventoryInput,
       inventorySnapshot,
       isRefreshing,

@@ -50,7 +50,6 @@ You need real values for:
 - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
-- `THEMEALDB_API_KEY` when running recipe imports
 - RevenueCat public keys
 
 Full setup details live in:
@@ -86,5 +85,5 @@ flowchart LR
 
 - System overview: [architecture.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/architecture.md>)
 - Current implementation status: [operations/current-state.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/current-state.md>)
-- Import pipeline: [operations/recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>)
+- Import pipeline: [operations/scrape-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/scrape-import-runbook.md>)
 - Product strategy: [product/positioning.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/product/positioning.md>)

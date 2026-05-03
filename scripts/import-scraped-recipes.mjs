@@ -19,6 +19,12 @@ const URL_FILE = FLAGS["url-file"] ? String(FLAGS["url-file"]).trim() : null;
 const WP_BASE = FLAGS["wp-base"] ? String(FLAGS["wp-base"]).trim().replace(/\/+$/, "") : null;
 const WP_ROUTE = String(FLAGS["wp-route"] ?? "wp/v2/posts").trim() || "wp/v2/posts";
 const WP_PAGES = FLAGS["wp-pages"] ? Math.max(1, Math.min(25, Number(FLAGS["wp-pages"]))) : 3;
+const SITEMAP_CHILD_INCLUDE = FLAGS["sitemap-child-include"]
+  ? new RegExp(String(FLAGS["sitemap-child-include"]))
+  : null;
+const SITEMAP_CHILD_EXCLUDE = FLAGS["sitemap-child-exclude"]
+  ? new RegExp(String(FLAGS["sitemap-child-exclude"]))
+  : null;
 const LIMIT = FLAGS.limit ? Math.max(1, Number(FLAGS.limit)) : 25;
 const CONCURRENCY = FLAGS.concurrency ? Math.max(1, Math.min(8, Number(FLAGS.concurrency))) : 3;
 const DRY_RUN = Boolean(FLAGS["dry-run"]);
@@ -48,6 +54,8 @@ Options:
   --concurrency <n>      Parallel fetch workers (1-8, default: 3)
   --wp-route <route>     WordPress REST route (default: wp/v2/posts)
   --wp-pages <n>         WordPress pages to fetch (default: 3)
+  --sitemap-child-include <regex>  Only recurse child sitemaps matching this pattern
+  --sitemap-child-exclude <regex>  Skip child sitemaps matching this pattern
   --dry-run              Scrape and parse without writing to Supabase
   --skip-ai              Skip recipe-source-normalize tags pass
   --user-agent <ua>      Override User-Agent for fetches
@@ -317,19 +325,22 @@ async function upsertRecipeContent(recipeId, normalized) {
 async function replaceRecipeIngredients(recipeId, ingredientLines, ingredientCache) {
   await supabase.schema("catalog").from("recipe_ingredients").delete().eq("recipe_id", recipeId);
 
-  for (const line of ingredientLines) {
+  for (let index = 0; index < ingredientLines.length; index += 1) {
+    const line = ingredientLines[index];
     const parsed = parseIngredientLine(line);
     if (!parsed) continue;
 
     const normalizedId = await ensureNormalizedIngredient(ingredientCache, parsed.ingredientName);
     const { error } = await supabase.schema("catalog").from("recipe_ingredients").insert({
       recipe_id: recipeId,
+      position: index + 1,
       raw_text: parsed.rawText,
       normalized_ingredient_id: normalizedId,
       quantity_value: null,
       quantity_unit: null,
       normalized_quantity_base: null,
       normalized_base_unit: null,
+      optional: /\boptional\b/i.test(parsed.rawText),
       pantry_staple_candidate: false
     });
     if (error) throw new Error(error.message);
@@ -359,6 +370,12 @@ async function fetchSitemapUrls(sitemapUrl) {
   const indexMatches = [...xml.matchAll(indexPattern)].map((match) => cleanText(match[1])).filter(Boolean);
   if (indexMatches.length > 0) {
     for (const child of indexMatches) {
+      if (SITEMAP_CHILD_INCLUDE && !SITEMAP_CHILD_INCLUDE.test(child)) {
+        continue;
+      }
+      if (SITEMAP_CHILD_EXCLUDE && SITEMAP_CHILD_EXCLUDE.test(child)) {
+        continue;
+      }
       try {
         urls.push(...(await fetchSitemapUrls(child)));
       } catch (error) {

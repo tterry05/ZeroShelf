@@ -15,11 +15,13 @@ function NavigationTrace() {
   }, [pathname]);
 
   React.useEffect(() => {
-    if (!authReady || isSignedIn || pathname === "/") {
+    if (!authReady || pathname === "/" || pathname.startsWith("/onboarding")) {
       return;
     }
 
-    router.replace("/");
+    if (!isSignedIn) {
+      router.replace("/");
+    }
   }, [authReady, isSignedIn, pathname]);
 
   return null;

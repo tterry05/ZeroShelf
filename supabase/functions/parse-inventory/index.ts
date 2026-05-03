@@ -13,6 +13,14 @@ type ParsedInventoryPayload = {
   }>;
 };
 
+type InventoryAttachmentPayload = {
+  base64: string;
+  kind: "image" | "video";
+  mimeType: string;
+  name: string | null;
+  uri: string;
+};
+
 async function resolveNormalizedIngredientId(
   supabase: ReturnType<typeof createServiceClient>,
   displayName: string,
@@ -54,10 +62,14 @@ async function resolveNormalizedIngredientId(
 }
 
 export async function handler(request: Request) {
-  const { rawText, presetId } = await request.json();
+  const { rawText, attachment } = (await request.json()) as {
+    attachment?: InventoryAttachmentPayload | null;
+    rawText?: string | null;
+  };
 
-  if (!rawText || typeof rawText !== "string") {
-    return Response.json({ error: "rawText is required" }, { status: 400 });
+  const normalizedText = typeof rawText === "string" ? rawText.trim() : "";
+  if (!normalizedText && !attachment) {
+    return Response.json({ error: "rawText or attachment is required" }, { status: 400 });
   }
 
   let ownerId: string;
@@ -88,8 +100,8 @@ export async function handler(request: Request) {
     .from("inventory_snapshots")
     .insert({
       owner_id: ownerId,
-      preset_id: presetId ?? null,
-      raw_input_text: rawText,
+      preset_id: null,
+      raw_input_text: normalizedText || attachment?.name || "",
       parser_model: Deno.env.get("GEMINI_PRIMARY_MODEL") ?? "gemini-3-flash-preview",
       parse_status: "processing"
     })
@@ -101,9 +113,32 @@ export async function handler(request: Request) {
   }
 
   try {
+    const userParts = [
+      normalizedText ? { text: normalizedText } : null,
+      attachment?.base64
+        ? {
+            inlineData: {
+              data: attachment.base64.replace(/^data:[^,]+,/, ""),
+              mimeType: attachment.mimeType || (attachment.kind === "video" ? "video/mp4" : "image/jpeg")
+            }
+          }
+        : null
+    ].filter(Boolean) as Array<
+      | {
+          text: string;
+        }
+      | {
+          inlineData: {
+            data: string;
+            mimeType: string;
+          };
+        }
+    >;
+
     const parsed = await callGeminiJson<ParsedInventoryPayload>({
       systemInstruction: inventoryParsingPrompt,
-      userPrompt: rawText,
+      userPrompt: normalizedText || attachment?.name || "Current ingredients media",
+      userParts,
       responseJsonSchema: inventoryParsingSchema,
       model: getBackgroundModel(),
       thinkingLevel: "minimal",

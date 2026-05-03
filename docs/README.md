@@ -13,8 +13,7 @@ Core doc map:
 - Operations
   - [current-state.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/current-state.md>)
   - [setup-and-release.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/setup-and-release.md>)
-  - [live-supabase-rollout-and-recipe-import.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/live-supabase-rollout-and-recipe-import.md>)
-  - [recipe-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/recipe-import-runbook.md>)
+  - [scrape-import-runbook.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/operations/scrape-import-runbook.md>)
 - Reference
   - [zeroshelf-implementation-guide.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/reference/zeroshelf-implementation-guide.md>)
   - [recipe-catalog-and-search.md](</C:/Users/tommy/OneDrive/Desktop/LakefrontStudios/ZeroShelf/docs/reference/recipe-catalog-and-search.md>)

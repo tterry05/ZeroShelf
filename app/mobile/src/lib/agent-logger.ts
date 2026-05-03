@@ -1,6 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { Platform } from "react-native";
 
+import type { Json } from "@/lib/database.types";
 import { supabase } from "@/lib/supabase";
 
 type AgentLogStatus = "started" | "succeeded" | "failed" | "fallback" | "info";
@@ -130,7 +131,20 @@ function enqueue(task: () => Promise<void>) {
 }
 
 function isPermissionError(message: string) {
-  return message.toLowerCase().includes("permission denied");
+  const normalized = message.toLowerCase();
+  return normalized.includes("permission denied") || normalized.includes("insufficient privilege") || normalized.includes("42501");
+}
+
+function disableSink(kind: "agent_log" | "runtime_issue", message: string) {
+  if (!isPermissionError(message)) {
+    return;
+  }
+
+  if (kind === "agent_log") {
+    agentLogSinkDisabled = true;
+  } else {
+    runtimeIssueSinkDisabled = true;
+  }
 }
 
 function buildSinkFailureContext(kind: "agent_log" | "runtime_issue", message: string, event: AgentLogEvent | RuntimeIssueEvent) {
@@ -198,18 +212,19 @@ export function logAgentEvent(event: AgentLogEvent) {
 
   const traceId = event.traceId ?? nextId();
   const spanId = event.spanId ?? nextId();
+  const payload = sanitizeValue({
+    platform: Platform.OS,
+    ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
+  }) as Json;
 
   enqueue(async () => {
     const { error } = await supabase.rpc("ingest_agent_log", {
-      p_action_key: event.actionKey ?? null,
-      p_error: event.error ? sanitizeValue(serializeError(event.error)) : null,
+      p_action_key: event.actionKey ?? event.eventName,
+      p_error: event.error ? (sanitizeValue(serializeError(event.error)) as Json) : undefined,
       p_event_name: event.eventName,
-      p_fallback: event.fallback ? sanitizeValue(event.fallback) : null,
-      p_parent_span_id: event.parentSpanId ?? null,
-      p_payload: sanitizeValue({
-        platform: Platform.OS,
-        ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
-      }),
+      p_fallback: event.fallback ? (sanitizeValue(event.fallback) as Json) : undefined,
+      p_parent_span_id: event.parentSpanId ?? "",
+      p_payload: payload,
       p_screen_path: event.screenPath ?? currentScreenPath,
       p_session_id: appSessionId,
       p_source: event.source,
@@ -220,6 +235,7 @@ export function logAgentEvent(event: AgentLogEvent) {
     });
 
     if (error) {
+      disableSink("agent_log", error.message);
       if (!warnedAgentLogSink) {
         warnedAgentLogSink = true;
         if (__DEV__) {
@@ -241,23 +257,25 @@ export function reportRuntimeIssue(event: RuntimeIssueEvent) {
   }
 
   enqueue(async () => {
+    const payload = sanitizeValue({
+      platform: Platform.OS,
+      ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
+    }) as Json;
     const { error } = await supabase.rpc("report_runtime_issue", {
-      p_error: event.error ? sanitizeValue(serializeError(event.error)) : null,
+      p_error: event.error ? (sanitizeValue(serializeError(event.error)) as Json) : undefined,
       p_issue_type: event.issueType,
       p_message: event.message,
-      p_payload: sanitizeValue({
-        platform: Platform.OS,
-        ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
-      }),
+      p_payload: payload,
       p_screen_path: event.screenPath ?? currentScreenPath,
       p_session_id: appSessionId,
       p_severity: event.severity ?? "error",
       p_source: event.source,
       p_title: event.title,
-      p_trace_id: event.traceId ?? null
+      p_trace_id: event.traceId ?? ""
     });
 
     if (error) {
+      disableSink("runtime_issue", error.message);
       if (!warnedRuntimeIssueSink) {
         warnedRuntimeIssueSink = true;
         if (__DEV__) {

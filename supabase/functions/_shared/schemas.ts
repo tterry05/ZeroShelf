@@ -136,17 +136,17 @@ export const inventoryParsingSchema = {
   properties: {
     items: {
       type: "array",
-      maxItems: 50,
+      maxItems: 20,
       items: {
         type: "object",
         properties: {
           display_name: { type: "string" },
-          canonical_hint: { type: ["string", "null"] },
-          quantity_value: { type: ["number", "null"] },
-          quantity_unit: { type: ["string", "null"] },
-          note: { type: ["string", "null"] }
+          canonical_hint: { type: "string" },
+          quantity_value: { type: "number" },
+          quantity_unit: { type: "string" },
+          note: { type: "string" }
         },
-        required: ["display_name", "canonical_hint", "quantity_value", "quantity_unit", "note"],
+        required: ["display_name"],
         additionalProperties: false
       }
     }
