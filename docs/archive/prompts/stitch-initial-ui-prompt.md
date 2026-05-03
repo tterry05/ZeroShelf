@@ -54,7 +54,7 @@ The interface should repeatedly make these truths obvious:
 Use this flow as the backbone of the prototype:
 
 1. User lands on a welcome screen with only two clear choices:
-   - `Sign in with Google`
+   - `Sign in with email`
    - `Continue as guest`
 2. Continuing as guest starts onboarding immediately.
 3. The onboarding flow creates a reusable `preset`, not a one-time dated grocery trip.
@@ -156,7 +156,7 @@ Requirements:
 
 - simple, premium first impression
 - clear value proposition centered on reducing food waste through better-fitting recipe choices
-- `Sign in with Google`
+- `Sign in with email`
 - `Continue as guest`
 - continuing as guest should clearly lead straight into onboarding
 - no profile-photo or avatar-heavy framing

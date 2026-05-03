@@ -57,7 +57,11 @@ import { cuisineOptions, defaultPreset, dietaryOptions, recipeGoalOptions } from
 import { revenueCatConfigured, supabase } from "@/lib/supabase";
 
 type CompletionResult = "completed" | "premium_required" | "failed";
-type EmailAuthResult = { signedIn: boolean; verificationSent: boolean };
+type EmailAuthResult = {
+  accountAlreadyExists: boolean;
+  signedIn: boolean;
+  verificationSent: boolean;
+};
 
 type InventoryAttachment = {
   base64: string;
@@ -874,6 +878,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
             }
 
             return {
+              accountAlreadyExists: false,
               signedIn: Boolean(data.session),
               verificationSent: !data.session
             } satisfies EmailAuthResult;
@@ -882,8 +887,42 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
 
         return result;
       } catch (nextError) {
+        const message = asErrorMessage(nextError, "Unable to create an email and password account.");
+        const alreadyRegistered = /already registered|already exists|email.*taken/i.test(message);
+
+        if (alreadyRegistered) {
+          try {
+            const { error: resendError } = await supabase.auth.resend({
+              type: "signup",
+              email,
+              options: {
+                emailRedirectTo: getAuthRedirectUri()
+              }
+            });
+
+            if (!resendError) {
+              return {
+                accountAlreadyExists: true,
+                signedIn: false,
+                verificationSent: true
+              };
+            }
+          } catch (resendNextError) {
+            applyActionError(trace, resendNextError, "Unable to resend the verification email.", "resend_verification_failed");
+            return {
+              accountAlreadyExists: true,
+              signedIn: false,
+              verificationSent: false
+            };
+          }
+        }
+
         applyActionError(trace, nextError, "Unable to create an email and password account.", "sign_up_email_password_failed");
-        return { signedIn: false, verificationSent: false };
+        return {
+          accountAlreadyExists: alreadyRegistered,
+          signedIn: false,
+          verificationSent: false
+        };
       } finally {
         dispatch(appSlice.actions.setBusyAction(null));
       }
@@ -1229,9 +1268,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           [field]: Math.max(0, value)
         };
         if (field === "meals") {
-          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals - 1));
+          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals));
         } else {
-          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals - 1));
+          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals));
         }
         const nextMealTargets = {
           ...preset.mealTargets,

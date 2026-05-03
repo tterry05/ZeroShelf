@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { OnboardingProgress, PrimaryButton, Pill, ScreenHeader, SectionCard } from "@/components/ui";
+import { OnboardingProgress, PrimaryButton, Pill, SectionCard } from "@/components/ui";
 import { recipeGoalOptions } from "@/lib/defaults";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
@@ -24,9 +24,13 @@ export default function PreferencesRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Taste & Effort" }} />
-      <OnboardingProgress currentStep={1} label="Taste" totalSteps={5} />
-
-      <ScreenHeader title="Taste & Effort" body="Define the kinds of recipes ZeroShelf should keep near your draft." />
+      <OnboardingProgress
+        currentStep={1}
+        label="Taste"
+        totalSteps={5}
+        title="Taste & effort"
+        body="Pick the flavors, dietary rules, and effort level that should shape the plan before any recipes show up."
+      />
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>

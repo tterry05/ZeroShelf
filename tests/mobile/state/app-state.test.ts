@@ -5,16 +5,17 @@ import { __test__ } from "@/state/app-state";
 vi.mock("@/lib/supabase", () => ({
   revenueCatConfigured: false,
   supabase: {
-    auth: {
-      getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => undefined } } })),
-      signInAnonymously: vi.fn(),
-      signInWithOAuth: vi.fn(),
-      signInWithPassword: vi.fn(),
-      signUp: vi.fn()
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+        onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => undefined } } })),
+        signInAnonymously: vi.fn(),
+        signInWithOAuth: vi.fn(),
+        signInWithPassword: vi.fn(),
+        signUp: vi.fn(),
+        resend: vi.fn()
+      }
     }
-  }
-}));
+  }));
 
 describe("app-state reducers", () => {
   it("toggleListItem toggles entries", () => {

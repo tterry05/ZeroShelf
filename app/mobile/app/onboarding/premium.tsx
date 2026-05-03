@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import React from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
-import { OnboardingProgress, PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
+import { OnboardingProgress, PrimaryButton, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
@@ -96,20 +96,21 @@ export default function PremiumIngredientsRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Current Ingredients" }} />
-      <OnboardingProgress currentStep={4} label="Ingredients" totalSteps={5} />
-
-      <ScreenHeader
-        title="Double-check current ingredients"
-        body="Current ingredients are a premium planning pass. When unlocked, ZeroShelf can use your real pantry to reduce leftovers."
+      <OnboardingProgress
+        currentStep={4}
+        label="Ingredients"
+        totalSteps={5}
+        title="Current ingredients"
+        body="Current ingredients are a premium step. When unlocked, ZeroShelf can use a pantry list or photo to reduce leftovers."
       />
 
       {!premium ? (
         <SectionCard>
           <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-            Premium pantry entry
+            Locked premium feature
           </Text>
           <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-            This is the paid upgrade path. Premium users can type a pantry list, upload a fridge photo, or add a short video walkthrough.
+            This feature stays behind the paywall for non-premium users. Premium users can type a pantry list, upload a fridge photo, or add a short video walkthrough.
           </Text>
           <View style={{ gap: 8 }}>
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
@@ -231,22 +232,22 @@ export default function PremiumIngredientsRoute() {
         </>
       )}
 
-      <View style={{ gap: theme.spacing.md }}>
-        <PrimaryButton
-          label={premium ? (user ? "Analyze Current Ingredients" : "Continue To Sign In") : "Unlock Current Ingredients"}
-          onPress={() => {
-            void handleContinue();
-          }}
-          disabled={isBusy || isPickingMedia || (premium && user ? !hasIngredients : false)}
-        />
-        <SecondaryButton
-          label="Skip For Now"
-          onPress={() => {
-            router.push("/onboarding/finalize");
-          }}
-          disabled={isBusy || isPickingMedia}
-        />
-        {premium ? (
+      {premium ? (
+        <View style={{ gap: theme.spacing.md }}>
+          <PrimaryButton
+            label={user ? "Analyze Current Ingredients" : "Continue To Sign In"}
+            onPress={() => {
+              void handleContinue();
+            }}
+            disabled={isBusy || isPickingMedia || (user ? !hasIngredients : false)}
+          />
+          <SecondaryButton
+            label="Skip For Now"
+            onPress={() => {
+              router.push("/onboarding/finalize");
+            }}
+            disabled={isBusy || isPickingMedia}
+          />
           <SecondaryButton
             label="Clear Current Ingredients"
             onPress={() => {
@@ -255,8 +256,8 @@ export default function PremiumIngredientsRoute() {
             }}
             disabled={isBusy || isPickingMedia}
           />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {error ? (
         <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>

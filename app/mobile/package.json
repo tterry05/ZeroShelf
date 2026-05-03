@@ -12,7 +12,7 @@
     }
   },
   "scripts": {
-    "start": "node ../../node_modules/expo/bin/cli start --tunnel -c",
+    "start": "node ../../node_modules/expo/bin/cli start --dev-client --tunnel -c",
     "android": "expo run:android",
     "android:dev-client": "expo run:android",
     "android:dev-client:eas": "npx eas-cli@latest build --platform android --profile development",

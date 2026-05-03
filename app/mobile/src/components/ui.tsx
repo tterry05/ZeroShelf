@@ -98,18 +98,22 @@ export function ScreenHeader({
 
 export function OnboardingProgress({
   currentStep,
+  body,
   label,
+  title,
   totalSteps
 }: {
+  body?: string;
   currentStep: number;
   label: string;
+  title?: string;
   totalSteps: number;
 }) {
   const progress = Math.min(Math.max(currentStep / totalSteps, 0), 1);
 
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+    <View style={{ gap: theme.spacing.md }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
           SETUP
         </Text>
@@ -125,15 +129,27 @@ export function OnboardingProgress({
           overflow: "hidden"
         }}
       >
-        <View
-          style={{
-            backgroundColor: theme.colors.primary,
-            borderRadius: 999,
-            height: "100%",
-            width: `${progress * 100}%`
-          }}
-        />
+      <View
+        style={{
+          backgroundColor: theme.colors.primary,
+          borderRadius: 999,
+          height: "100%",
+          width: `${progress * 100}%`
+        }}
+      />
       </View>
+      {title ? (
+        <View style={{ gap: 8 }}>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 30, fontWeight: "800", lineHeight: 36 }}>
+            {title}
+          </Text>
+          {body ? (
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+              {body}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

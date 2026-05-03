@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { Metric, OnboardingProgress, PrimaryButton, ScreenHeader, SectionCard, SecondaryButton } from "@/components/ui";
+import { Metric, OnboardingProgress, PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
 import { type HouseholdMember, createHouseholdMember, estimateHouseholdCalories, formatHouseholdMemberLabel } from "@/lib/household-estimates";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
@@ -103,6 +103,105 @@ function ValueStepper({
         </Pressable>
       </View>
     </View>
+  );
+}
+
+function CountChipRow({
+  label,
+  helper,
+  max,
+  min = 1,
+  onChange,
+  value
+}: {
+  helper?: string;
+  label: string;
+  max: number;
+  min?: number;
+  onChange: (value: number) => void;
+  value: number;
+}) {
+  return (
+    <View style={{ gap: theme.spacing.sm }}>
+      <Text selectable style={{ color: theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+        {label}
+      </Text>
+      {helper ? (
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 18 }}>
+          {helper}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+        {Array.from({ length: Math.max(1, max - min + 1) }, (_, index) => min + index).map((option) => {
+          const active = option === value;
+          return (
+            <Pressable
+              key={option}
+              onPress={() => onChange(option)}
+              style={{
+                backgroundColor: active ? theme.colors.primarySoft : theme.colors.surface,
+                borderColor: active ? theme.colors.primary : theme.colors.border,
+                borderRadius: 999,
+                borderWidth: 1,
+                minWidth: 52,
+                paddingHorizontal: 14,
+                paddingVertical: 10
+              }}
+            >
+              <Text selectable style={{ color: active ? theme.colors.primary : theme.colors.text, fontSize: 15, fontWeight: "800" }}>
+                {option}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function MealTargetCard({
+  mealKey,
+  target,
+  onChange
+}: {
+  mealKey: keyof typeof mealLabels;
+  target: { meals: number; recipes: number };
+  onChange: (field: "meals" | "recipes", value: number) => void;
+}) {
+  const recipeMax = Math.max(1, target.meals);
+
+  return (
+    <SectionCard>
+      <Text selectable style={{ color: theme.colors.text, fontSize: 20, fontWeight: "900" }}>
+        {mealLabels[mealKey]}
+      </Text>
+      <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+        Pick the repeat rhythm for this meal. More meals means more times the recipe gets reused across the plan.
+      </Text>
+
+      <CountChipRow
+        label="Meals to cover"
+        helper="How many times this meal should appear in the plan."
+        min={1}
+        max={10}
+        value={target.meals}
+        onChange={(value) => onChange("meals", value)}
+      />
+
+      <CountChipRow
+        label="Distinct recipes"
+        helper="How many unique recipes should carry those meals."
+        min={1}
+        max={recipeMax}
+        value={Math.min(target.recipes, recipeMax)}
+        onChange={(value) => onChange("recipes", value)}
+      />
+
+      <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 18 }}>
+        ZeroShelf will aim for about {target.meals} {mealLabels[mealKey].toLowerCase()}s from {target.recipes} recipe
+        {target.recipes === 1 ? "" : "s"}.
+      </Text>
+    </SectionCard>
   );
 }
 
@@ -268,12 +367,12 @@ export default function HouseholdRoute() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: "Household Setup" }} />
-      <OnboardingProgress currentStep={2} label="Plan Size" totalSteps={5} />
-
-      <ScreenHeader
-        eyebrow="Household"
+      <OnboardingProgress
+        currentStep={2}
+        label="Plan Size"
+        totalSteps={5}
         title="Set the plan shape"
-        body="Choose the meal horizon, then add each person one at a time so ZeroShelf can estimate calories and copy members easily."
+        body="Choose the meal horizon, add each person in order, and let ZeroShelf estimate calories before you fine-tune anything."
       />
 
       <SectionCard>
@@ -319,27 +418,16 @@ export default function HouseholdRoute() {
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
           Adjust how many breakfasts, lunches, and dinners the system should build around your household.
         </Text>
-        {(Object.keys(mealLabels) as Array<keyof typeof mealLabels>).map((meal) => (
-          <View key={meal} style={{ gap: theme.spacing.sm }}>
-            <Text selectable style={{ color: theme.colors.text, fontSize: 17, fontWeight: "800" }}>
-              {mealLabels[meal]}
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md }}>
-              <ValueStepper
-                label="Target meals"
-                value={preset.mealTargets[meal].meals}
-                onDecrement={() => setMealTarget(meal, "meals", preset.mealTargets[meal].meals - 1)}
-                onIncrement={() => setMealTarget(meal, "meals", preset.mealTargets[meal].meals + 1)}
-              />
-              <ValueStepper
-                label="Unique recipes"
-                value={preset.mealTargets[meal].recipes}
-                onDecrement={() => setMealTarget(meal, "recipes", preset.mealTargets[meal].recipes - 1)}
-                onIncrement={() => setMealTarget(meal, "recipes", preset.mealTargets[meal].recipes + 1)}
-              />
-            </View>
-          </View>
-        ))}
+        <View style={{ gap: theme.spacing.md }}>
+          {(Object.keys(mealLabels) as Array<keyof typeof mealLabels>).map((meal) => (
+            <MealTargetCard
+              key={meal}
+              mealKey={meal}
+              target={preset.mealTargets[meal]}
+              onChange={(field, value) => setMealTarget(meal, field, value)}
+            />
+          ))}
+        </View>
       </SectionCard>
 
       <SectionCard>
