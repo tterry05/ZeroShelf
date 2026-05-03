@@ -129,6 +129,8 @@ Enable:
 
 - anonymous auth
 - Google auth
+- email auth
+- email confirmation on for magic-link verification
 
 Add redirect URLs that match the mobile scheme:
 

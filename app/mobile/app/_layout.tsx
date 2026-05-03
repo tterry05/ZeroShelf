@@ -1,3 +1,4 @@
+import "expo-dev-client";
 import { router, Stack, usePathname } from "expo-router";
 import React from "react";
 import { StatusBar } from "expo-status-bar";
@@ -15,7 +16,7 @@ function NavigationTrace() {
   }, [pathname]);
 
   React.useEffect(() => {
-    if (!authReady || pathname === "/" || pathname.startsWith("/onboarding")) {
+    if (!authReady || pathname === "/" || pathname.startsWith("/onboarding") || pathname.startsWith("/auth/callback")) {
       return;
     }
 

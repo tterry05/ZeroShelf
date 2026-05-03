@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "1e16da1f-3ccc-46d9-a43d-6f99f7cc74b3"
+      }
+    },
+    "android": {
+      "package": "com.tterry05.zeroshelf"
+    }
+  }
+}

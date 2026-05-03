@@ -81,6 +81,18 @@ before update on ops.recipe_import_run_items
 for each row
 execute function ops.set_updated_at();
 
+drop trigger if exists trg_usda_import_runs_updated_at on ops.usda_import_runs;
+create trigger trg_usda_import_runs_updated_at
+before update on ops.usda_import_runs
+for each row
+execute function ops.set_updated_at();
+
+drop trigger if exists trg_usda_import_run_items_updated_at on ops.usda_import_run_items;
+create trigger trg_usda_import_run_items_updated_at
+before update on ops.usda_import_run_items
+for each row
+execute function ops.set_updated_at();
+
 drop trigger if exists trg_recipe_contents_updated_at on catalog.recipe_contents;
 create trigger trg_recipe_contents_updated_at
 before update on catalog.recipe_contents

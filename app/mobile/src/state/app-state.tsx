@@ -6,7 +6,6 @@ import type {
 } from "@zeroshelf/shared";
 import { makeRedirectUri } from "expo-auth-session";
 import { configureStore, createSlice, type Middleware, type PayloadAction } from "@reduxjs/toolkit";
-import * as QueryParams from "expo-auth-session/build/QueryParams";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Provider, useDispatch, useSelector } from "react-redux";
@@ -45,6 +44,7 @@ import {
   toPremiumSummary,
   toggleTask
 } from "@/lib/api";
+import { parseAuthRedirectUrl } from "@/lib/auth-url";
 import type { AgentTraceContext } from "@/lib/agent-logger";
 import {
   createTraceContext,
@@ -60,6 +60,11 @@ import { revenueCatConfigured, supabase } from "@/lib/supabase";
 WebBrowser.maybeCompleteAuthSession();
 
 type CompletionResult = "completed" | "premium_required" | "failed";
+
+type EmailAuthResult = {
+  signedIn: boolean;
+  verificationSent: boolean;
+};
 
 type InventoryAttachment = {
   base64: string;
@@ -123,8 +128,10 @@ type AppStateValue = {
     memberId: string,
     patch: Partial<PlannerPresetState["householdMembers"][number]>
   ) => void;
-  signInAsGuest: () => Promise<void>;
+  signInWithEmailPassword: (email: string, password: string) => Promise<boolean>;
+  signInAsGuest: () => Promise<boolean>;
   signInWithGoogle: () => Promise<boolean>;
+  signUpWithEmailPassword: (email: string, password: string) => Promise<EmailAuthResult>;
   signOut: () => Promise<void>;
   startPlan: () => Promise<void>;
   toggleBaselineItem: (item: string) => void;
@@ -218,6 +225,13 @@ function summarizeState(state: AppStateSlice) {
   };
 }
 
+function getAuthRedirectUri() {
+  return makeRedirectUri({
+    path: "auth/callback",
+    scheme: "zeroshelf"
+  });
+}
+
 function toggleListItem<T extends string>(items: T[], value: T) {
   return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
 }
@@ -239,24 +253,33 @@ function isAnonymousUser(user: User | null) {
 }
 
 async function createSessionFromUrl(url: string) {
-  const { params, errorCode } = QueryParams.getQueryParams(url);
-  if (errorCode) {
-    throw new Error(errorCode);
+  const { accessToken, code, error, errorCode, errorDescription, refreshToken } = parseAuthRedirectUrl(url);
+
+  if (errorCode || error || errorDescription) {
+    throw new Error(errorDescription ?? errorCode ?? error ?? "Unable to finish authentication.");
   }
 
-  const accessToken = params.access_token;
-  const refreshToken = params.refresh_token;
+  // Handle PKCE Auth flow (default in Supabase v2)
+  if (code) {
+    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) {
+      throw exchangeError;
+    }
+    return data.session;
+  }
+
+  // Handle Implicit Auth flow (legacy)
   if (!accessToken || !refreshToken) {
     return null;
   }
 
-  const { data, error } = await supabase.auth.setSession({
+  const { data, error: sessionError } = await supabase.auth.setSession({
     access_token: accessToken,
     refresh_token: refreshToken
   });
 
-  if (error) {
-    throw error;
+  if (sessionError) {
+    throw sessionError;
   }
 
   return data.session;
@@ -678,7 +701,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
   }, [applyActionError, dispatch, normalizeOnboardingOptions, resetAppState, user]);
 
   React.useEffect(() => {
-    setAgentLoggingEnabled(Boolean(user));
+    setAgentLoggingEnabled(Boolean(user && !isAnonymousUser(user)));
   }, [user]);
 
   React.useEffect(() => {
@@ -734,6 +757,10 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     });
 
     const urlSubscription = Linking.addEventListener("url", ({ url }) => {
+      if (url.includes("+expo-auth-session")) {
+        return;
+      }
+
       void createSessionFromUrl(url).catch((nextError) => {
         dispatch(appSlice.actions.setError(asErrorMessage(nextError, "Unable to finish authentication.")));
       });
@@ -763,6 +790,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
     const trace = createTraceContext("auth.sign_in_guest", "ui.action");
     dispatch(appSlice.actions.setBusyAction("auth"));
     dispatch(appSlice.actions.setError(null));
+    setAgentLoggingEnabled(false);
 
     try {
       await runTraceStep(
@@ -784,12 +812,96 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       resetAppState();
       dispatch(appSlice.actions.setUser(null));
       dispatch(appSlice.actions.setAuthReady(true));
+      setAgentLoggingEnabled(false);
+      return true;
     } catch (nextError) {
       applyActionError(trace, nextError, "Unable to start a guest session.", "sign_in_guest_failed");
+      return false;
     } finally {
       dispatch(appSlice.actions.setBusyAction(null));
     }
   }, [applyActionError, dispatch, resetAppState, user]);
+
+  const signInWithEmailPassword = React.useCallback(
+    async (email: string, password: string) => {
+      const trace = createTraceContext("auth.sign_in_email_password", "ui.action");
+      dispatch(appSlice.actions.setBusyAction("auth"));
+      dispatch(appSlice.actions.setError(null));
+
+      try {
+        const signedIn = await runTraceStep(
+          {
+            eventName: "sign_in_email_password",
+            source: "auth",
+            stage: "password",
+            trace
+          },
+          async () => {
+            const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+            if (signInError) {
+              throw signInError;
+            }
+
+            return Boolean(data.session);
+          }
+        );
+
+        return Boolean(signedIn);
+      } catch (nextError) {
+        applyActionError(trace, nextError, "Unable to sign in with email and password.", "sign_in_email_password_failed");
+        return false;
+      } finally {
+        dispatch(appSlice.actions.setBusyAction(null));
+      }
+    },
+    [applyActionError, dispatch]
+  );
+
+  const signUpWithEmailPassword = React.useCallback(
+    async (email: string, password: string) => {
+      const trace = createTraceContext("auth.sign_up_email_password", "ui.action");
+      dispatch(appSlice.actions.setBusyAction("auth"));
+      dispatch(appSlice.actions.setError(null));
+
+      try {
+        const result = await runTraceStep(
+          {
+            eventName: "sign_up_email_password",
+            source: "auth",
+            stage: "password",
+            trace
+          },
+          async () => {
+            const redirectTo = getAuthRedirectUri();
+            const { data, error: signUpError } = await supabase.auth.signUp({
+              email,
+              password,
+              options: {
+                emailRedirectTo: redirectTo
+              }
+            });
+
+            if (signUpError) {
+              throw signUpError;
+            }
+
+            return {
+              signedIn: Boolean(data.session),
+              verificationSent: !data.session
+            } satisfies EmailAuthResult;
+          }
+        );
+
+        return result;
+      } catch (nextError) {
+        applyActionError(trace, nextError, "Unable to create an email and password account.", "sign_up_email_password_failed");
+        return { signedIn: false, verificationSent: false };
+      } finally {
+        dispatch(appSlice.actions.setBusyAction(null));
+      }
+    },
+    [applyActionError, dispatch]
+  );
 
   const signInWithGoogle = React.useCallback(async () => {
     const trace = createTraceContext("auth.sign_in_google", "ui.action");
@@ -805,10 +917,7 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           trace
         },
         async () => {
-          const redirectTo = makeRedirectUri({
-            path: "auth/callback",
-            scheme: "zeroshelf"
-          });
+          const redirectTo = getAuthRedirectUri();
 
           const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: "google",
@@ -833,6 +942,19 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
           if ("url" in result && result.url) {
             await createSessionFromUrl(result.url);
+            return true;
+          }
+
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData.session) {
+            logFallbackEvent({
+              eventName: "sign_in_google_session_after_browser",
+              fallback: {
+                resultType: result.type
+              },
+              source: "auth",
+              trace
+            });
             return true;
           }
 
@@ -1238,7 +1360,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
         );
       },
       signInAsGuest,
+      signInWithEmailPassword,
       signInWithGoogle,
+      signUpWithEmailPassword,
       signOut,
       startPlan: startPlanAction,
       toggleBaselineItem(item) {
@@ -1295,7 +1419,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
       savePresetState,
       selectedRecipes,
       signInAsGuest,
+      signInWithEmailPassword,
       signInWithGoogle,
+      signUpWithEmailPassword,
       signOut,
       sourceReportCount,
       startPlanAction,

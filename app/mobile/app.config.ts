@@ -2,7 +2,7 @@ import type { ExpoConfig } from "expo/config";
 
 const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
 const androidPackage = process.env.ANDROID_PACKAGE_NAME;
-const easProjectId = process.env.EAS_PROJECT_ID;
+const easProjectId = process.env.EAS_PROJECT_ID ?? "1e16da1f-3ccc-46d9-a43d-6f99f7cc74b3";
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const revenueCatAppleApiKey = process.env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY;
@@ -45,13 +45,9 @@ const config: ExpoConfig = {
       revenueCatGoogleApiKey: revenueCatGoogleApiKey ?? null,
       revenueCatEntitlementId: revenueCatEntitlementId ?? null
     },
-    ...(easProjectId
-      ? {
-          eas: {
-            projectId: easProjectId
-          }
-        }
-      : {})
+    eas: {
+      projectId: easProjectId
+    }
   }
 };
 

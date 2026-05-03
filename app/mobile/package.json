@@ -12,8 +12,12 @@
     }
   },
   "scripts": {
-    "start": "expo start -c",
+    "start": "node ../../node_modules/expo/bin/cli start --tunnel -c",
     "android": "expo run:android",
+    "android:dev-client": "expo run:android",
+    "android:dev-client:eas": "npx eas-cli@latest build --platform android --profile development",
+    "android:apk:local": "npx eas-cli@latest build --platform android --profile production-apk --local",
+    "android:apk:eas": "npx eas-cli@latest build --platform android --profile production-apk",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit"
@@ -24,14 +28,15 @@
     "@reduxjs/toolkit": "^2.10.1",
     "@supabase/supabase-js": "^2.105.0",
     "aes-js": "^3.1.2",
-    "expo": "~55.0.18",
+    "expo": "~55.0.19",
     "expo-auth-session": "~55.0.15",
     "expo-constants": "~55.0.15",
     "expo-crypto": "~55.0.14",
-    "expo-file-system": "~19.0.17",
+    "expo-dev-client": "~6.0.15",
+    "expo-file-system": "~55.0.17",
     "expo-haptics": "~55.0.14",
     "expo-image": "~55.0.9",
-    "expo-image-picker": "~17.0.9",
+    "expo-image-picker": "~55.0.19",
     "expo-linking": "~55.0.14",
     "expo-router": "~55.0.13",
     "expo-secure-store": "~55.0.13",
@@ -48,6 +53,7 @@
     "react-redux": "^9.2.0"
   },
   "devDependencies": {
+    "@expo/ngrok": "^4.1.3",
     "@types/react": "~19.2.2",
     "typescript": "~5.9.3"
   }

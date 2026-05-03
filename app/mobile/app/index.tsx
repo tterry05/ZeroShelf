@@ -1,14 +1,29 @@
 import { router, Stack } from "expo-router";
 import { Image } from "expo-image";
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton, ScreenHeader, SecondaryButton, SectionCard } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useAppState } from "@/state/app-state";
 
 export default function WelcomeRoute() {
-  const { authReady, clearError, error, isBusy, isSignedIn, preset, signInAsGuest, signInWithGoogle, signOut } = useAppState();
+  const {
+    authReady,
+    clearError,
+    error,
+    isBusy,
+    isSignedIn,
+    preset,
+    signInAsGuest,
+    signInWithEmailPassword,
+    signInWithGoogle,
+    signOut,
+    signUpWithEmailPassword
+  } = useAppState();
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [emailAuthMessage, setEmailAuthMessage] = React.useState<string | null>(null);
 
   if (!authReady) {
     return (
@@ -25,8 +40,8 @@ export default function WelcomeRoute() {
         <Image source={require("../assets/icon.png")} style={{ height: 88, width: 88 }} />
         <ScreenHeader
           eyebrow="ZeroShelf"
-          title="Opening your shelf."
-          body="Checking for a saved account before starting the flow."
+          title="Checking your session."
+          body="Checking your saved session before starting the flow."
         />
       </View>
     );
@@ -61,7 +76,106 @@ export default function WelcomeRoute() {
           title="Plan meals around what you already have."
           body="Keep current ingredients separate from your saved preset, then build a meal plan that trims waste instead of piling on more."
         />
-      </View>
+        </View>
+
+      <SectionCard>
+        <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
+          Sign in with email
+        </Text>
+        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+          Use an email and password if you want a direct account login. New accounts will get a verification email with a magic link.
+        </Text>
+        <View
+          style={{
+            backgroundColor: theme.colors.surfaceMuted,
+            borderColor: theme.colors.border,
+            borderRadius: theme.radius.md,
+            borderWidth: 1,
+            padding: theme.spacing.md
+          }}
+        >
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            onChangeText={(value) => {
+              setEmail(value);
+              setEmailAuthMessage(null);
+            }}
+            placeholder="Email address"
+            placeholderTextColor={theme.colors.textMuted}
+            style={{
+              color: theme.colors.text,
+              fontSize: 16,
+              paddingVertical: 6
+            }}
+            textContentType="emailAddress"
+            value={email}
+          />
+          <View
+            style={{
+              backgroundColor: theme.colors.border,
+              height: 1,
+              marginVertical: theme.spacing.sm
+            }}
+          />
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={(value) => {
+              setPassword(value);
+              setEmailAuthMessage(null);
+            }}
+            placeholder="Password"
+            placeholderTextColor={theme.colors.textMuted}
+            secureTextEntry
+            style={{
+              color: theme.colors.text,
+              fontSize: 16,
+              paddingVertical: 6
+            }}
+            textContentType="password"
+            value={password}
+          />
+        </View>
+        <View style={{ gap: theme.spacing.sm }}>
+          <PrimaryButton
+            label={isBusy ? "Signing In..." : "Sign In With Email"}
+            onPress={() => {
+              clearError();
+              setEmailAuthMessage(null);
+              void (async () => {
+                const signedIn = await signInWithEmailPassword(email.trim(), password);
+                if (signedIn) {
+                  setEmailAuthMessage(null);
+                }
+              })();
+            }}
+            disabled={isBusy}
+          />
+          <SecondaryButton
+            label={isBusy ? "Creating Account..." : "Create Account"}
+            onPress={() => {
+              clearError();
+              setEmailAuthMessage(null);
+              void (async () => {
+                const result = await signUpWithEmailPassword(email.trim(), password);
+                if (result.verificationSent) {
+                  setEmailAuthMessage("Check your email for a verification link. Open it to finish creating your account.");
+                } else if (result.signedIn) {
+                  setEmailAuthMessage(null);
+                }
+              })();
+            }}
+            disabled={isBusy}
+          />
+        </View>
+        {emailAuthMessage ? (
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
+            {emailAuthMessage}
+          </Text>
+        ) : null}
+      </SectionCard>
 
       <SectionCard>
         <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
@@ -100,8 +214,10 @@ export default function WelcomeRoute() {
           onPress={() => {
             clearError();
             void (async () => {
-              await signInAsGuest();
-              router.replace("/onboarding/preferences");
+              const startedGuestMode = await signInAsGuest();
+              if (startedGuestMode) {
+                router.replace("/onboarding/preferences");
+              }
             })();
           }}
           disabled={isBusy}
