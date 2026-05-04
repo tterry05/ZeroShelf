@@ -45,6 +45,7 @@ const appSessionId = Crypto.randomUUID();
 let currentScreenPath = "unknown";
 let logChain = Promise.resolve();
 let loggingEnabled = false;
+let remoteLoggingEnabled = false;
 let agentLogSinkDisabled = false;
 let runtimeIssueSinkDisabled = false;
 let warnedAgentLogSink = false;
@@ -123,11 +124,19 @@ function serializeError(error: unknown) {
 }
 
 function enqueue(task: () => Promise<void>) {
-  if (!loggingEnabled) {
+  if (!remoteLoggingEnabled) {
     return;
   }
 
   logChain = logChain.catch(() => undefined).then(task);
+}
+
+function emitStructuredLog(record: Record<string, unknown>) {
+  try {
+    console.log(JSON.stringify(record));
+  } catch {
+    console.log("agent_log_unserializable");
+  }
 }
 
 function isPermissionError(message: string) {
@@ -147,7 +156,7 @@ function disableSink(kind: "agent_log" | "runtime_issue", message: string) {
   }
 }
 
-function buildSinkFailureContext(kind: "agent_log" | "runtime_issue", message: string, event: AgentLogEvent | RuntimeIssueEvent) {
+function buildSinkFailureContext(kind: "agent_log" | "runtime_issue", message: string, event: AgentLogEvent | RuntimeIssueEvent): Record<string, unknown> {
   return sanitizeValue({
     kind,
     message,
@@ -155,11 +164,12 @@ function buildSinkFailureContext(kind: "agent_log" | "runtime_issue", message: s
     sessionId: appSessionId,
     screenPath: currentScreenPath,
     event
-  });
+  }) as Record<string, unknown>;
 }
 
 export function setAgentLoggingEnabled(enabled: boolean) {
   loggingEnabled = enabled;
+  remoteLoggingEnabled = enabled && !__DEV__;
   if (enabled) {
     agentLogSinkDisabled = false;
     runtimeIssueSinkDisabled = false;
@@ -203,13 +213,6 @@ export function markScreen(path: string) {
 }
 
 export function logAgentEvent(event: AgentLogEvent) {
-  if (agentLogSinkDisabled) {
-    return {
-      spanId: nextId(),
-      traceId: event.traceId ?? nextId()
-    };
-  }
-
   const traceId = event.traceId ?? nextId();
   const spanId = event.spanId ?? nextId();
   const payload = sanitizeValue({
@@ -217,13 +220,39 @@ export function logAgentEvent(event: AgentLogEvent) {
     ...((sanitizeValue(event.payload) as Record<string, unknown> | null) ?? {})
   }) as Json;
 
+  if (__DEV__ || loggingEnabled) {
+    emitStructuredLog({
+      actionKey: event.actionKey ?? event.eventName,
+      appSessionId,
+      eventName: event.eventName,
+      fallback: event.fallback ? sanitizeValue(event.fallback) : null,
+      kind: "agent_log",
+      payload,
+      parentSpanId: event.parentSpanId ?? null,
+      screenPath: event.screenPath ?? currentScreenPath,
+      source: event.source,
+      spanId,
+      stage: event.stage ?? "runtime",
+      status: event.status,
+      traceId,
+      ts: new Date().toISOString()
+    });
+  }
+
+  if (agentLogSinkDisabled) {
+    return {
+      spanId,
+      traceId
+    };
+  }
+
   enqueue(async () => {
     const { error } = await supabase.rpc("ingest_agent_log", {
       p_action_key: event.actionKey ?? event.eventName,
       p_error: event.error ? (sanitizeValue(serializeError(event.error)) as Json) : undefined,
       p_event_name: event.eventName,
       p_fallback: event.fallback ? (sanitizeValue(event.fallback) as Json) : undefined,
-      p_parent_span_id: event.parentSpanId ?? "",
+      p_parent_span_id: (event.parentSpanId ?? null) as unknown as string,
       p_payload: payload,
       p_screen_path: event.screenPath ?? currentScreenPath,
       p_session_id: appSessionId,
@@ -238,9 +267,11 @@ export function logAgentEvent(event: AgentLogEvent) {
       disableSink("agent_log", error.message);
       if (!warnedAgentLogSink) {
         warnedAgentLogSink = true;
-        if (__DEV__) {
-          console.warn("agent_log_failed", buildSinkFailureContext("agent_log", error.message, event));
-        }
+        emitStructuredLog({
+          ...(buildSinkFailureContext("agent_log", error.message, event) as Record<string, unknown>),
+          kind: "agent_log_sink_disabled",
+          ts: new Date().toISOString()
+        });
       }
     }
   });
@@ -252,6 +283,24 @@ export function logAgentEvent(event: AgentLogEvent) {
 }
 
 export function reportRuntimeIssue(event: RuntimeIssueEvent) {
+  const traceId = event.traceId ?? nextId();
+
+  if (__DEV__ || loggingEnabled) {
+    emitStructuredLog({
+      error: event.error ? sanitizeValue(serializeError(event.error)) : null,
+      issueType: event.issueType,
+      kind: "runtime_issue",
+      message: event.message,
+      payload: event.payload ? sanitizeValue(event.payload) : null,
+      screenPath: event.screenPath ?? currentScreenPath,
+      severity: event.severity ?? "error",
+      source: event.source,
+      title: event.title,
+      traceId,
+      ts: new Date().toISOString()
+    });
+  }
+
   if (runtimeIssueSinkDisabled) {
     return;
   }
@@ -271,16 +320,18 @@ export function reportRuntimeIssue(event: RuntimeIssueEvent) {
       p_severity: event.severity ?? "error",
       p_source: event.source,
       p_title: event.title,
-      p_trace_id: event.traceId ?? ""
+      p_trace_id: traceId
     });
 
     if (error) {
       disableSink("runtime_issue", error.message);
       if (!warnedRuntimeIssueSink) {
         warnedRuntimeIssueSink = true;
-        if (__DEV__) {
-          console.warn("runtime_issue_report_failed", buildSinkFailureContext("runtime_issue", error.message, event));
-        }
+        emitStructuredLog({
+          ...(buildSinkFailureContext("runtime_issue", error.message, event) as Record<string, unknown>),
+          kind: "runtime_issue_sink_disabled",
+          ts: new Date().toISOString()
+        });
       }
     }
   });

@@ -1268,9 +1268,9 @@ function AppStateProviderInner({ children }: { children: React.ReactNode }) {
           [field]: Math.max(0, value)
         };
         if (field === "meals") {
-          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals));
+          nextTarget.recipes = nextTarget.meals <= 0 ? 0 : Math.max(1, Math.min(nextTarget.recipes, nextTarget.meals));
         } else {
-          nextTarget.recipes = Math.min(nextTarget.recipes, Math.max(0, nextTarget.meals));
+          nextTarget.recipes = nextTarget.meals <= 0 ? 0 : Math.max(1, Math.min(nextTarget.recipes, nextTarget.meals));
         }
         const nextMealTargets = {
           ...preset.mealTargets,

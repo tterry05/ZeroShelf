@@ -168,7 +168,7 @@ function MealTargetCard({
   target: { meals: number; recipes: number };
   onChange: (field: "meals" | "recipes", value: number) => void;
 }) {
-  const recipeMax = Math.max(1, target.meals);
+  const recipeMax = Math.max(0, target.meals);
 
   return (
     <SectionCard>
@@ -181,8 +181,8 @@ function MealTargetCard({
 
       <CountChipRow
         label="Meals to cover"
-        helper="How many times this meal should appear in the plan."
-        min={1}
+        helper="Set this to 0 if you do not want this meal in the plan."
+        min={0}
         max={10}
         value={target.meals}
         onChange={(value) => onChange("meals", value)}
@@ -190,8 +190,8 @@ function MealTargetCard({
 
       <CountChipRow
         label="Distinct recipes"
-        helper="How many unique recipes should carry those meals."
-        min={1}
+        helper={target.meals === 0 ? "No recipes are needed when this meal is turned off." : "How many unique recipes should carry those meals."}
+        min={target.meals === 0 ? 0 : 1}
         max={recipeMax}
         value={Math.min(target.recipes, recipeMax)}
         onChange={(value) => onChange("recipes", value)}
@@ -320,6 +320,10 @@ export default function HouseholdRoute() {
     useAppState();
   const [pendingMember, setPendingMember] = React.useState<HouseholdMember | null>(null);
   const weeks = Math.round(preset.horizonDays / 7);
+  const totalMeals = React.useMemo(
+    () => Object.values(preset.mealTargets).reduce((total, target) => total + target.meals, 0),
+    [preset.mealTargets]
+  );
 
   const beginAddPerson = React.useCallback(() => {
     setPendingMember(createHouseholdMember({}, preset.householdMembers.length + 1));
@@ -560,7 +564,16 @@ export default function HouseholdRoute() {
         )}
       </SectionCard>
 
-      <PrimaryButton label="Next: Kitchen Baseline" onPress={() => router.push("/onboarding/baseline")} disabled={preset.householdMembers.length === 0} />
+      <PrimaryButton
+        label="Next: Kitchen Baseline"
+        onPress={() => router.push("/onboarding/baseline")}
+        disabled={preset.householdMembers.length === 0 || totalMeals === 0}
+      />
+      {totalMeals === 0 ? (
+        <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>
+          Pick at least one meal across breakfast, lunch, or dinner before continuing.
+        </Text>
+      ) : null}
 
       {error ? (
         <Text selectable style={{ color: theme.colors.danger, fontSize: 14, lineHeight: 20 }}>

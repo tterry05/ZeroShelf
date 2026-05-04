@@ -31,7 +31,7 @@
     "expo": "~55.0.19",
     "expo-constants": "~55.0.15",
     "expo-crypto": "~55.0.14",
-    "expo-dev-client": "~6.0.15",
+    "expo-dev-client": "~55.0.30",
     "expo-file-system": "~55.0.17",
     "expo-haptics": "~55.0.14",
     "expo-image": "~55.0.9",

@@ -1,6 +1,6 @@
 import { router, Stack } from "expo-router";
 import React from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Metric, OnboardingProgress, PrimaryButton, SectionCard, SecondaryButton } from "@/components/ui";
 import { savePendingOnboardingSetup } from "@/lib/pending-onboarding-setup";
@@ -10,6 +10,7 @@ import { useAppState } from "@/state/app-state";
 export default function FinalizePresetRoute() {
   const { error, isBusy, preset, savePreset: savePresetFromState, signInWithEmailPassword, signUpWithEmailPassword, user } = useAppState();
   const isGuest = !user || Boolean((user as typeof user & { is_anonymous?: boolean }).is_anonymous || user.app_metadata?.provider === "anonymous");
+  const [authMode, setAuthMode] = React.useState<"signIn" | "create">("signIn");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [verificationNote, setVerificationNote] = React.useState<string | null>(null);
@@ -59,6 +60,19 @@ export default function FinalizePresetRoute() {
     }
   }, [email, password, preset, saveAndContinue, signUpWithEmailPassword]);
 
+  const authActionLabel =
+    authMode === "signIn"
+      ? isBusy
+        ? "Signing In..."
+        : "Sign In & Save Setup"
+      : isBusy
+        ? "Creating Account..."
+        : "Create Account & Save Setup";
+  const authHelperText =
+    authMode === "signIn"
+      ? "Use this if you already started with ZeroShelf before. We will attach the saved setup to your existing account."
+      : "Use this if you are new or want a fresh account. ZeroShelf will save the setup and send a verification email when needed.";
+
   return (
     <ScrollView
       contentContainerStyle={{
@@ -73,17 +87,22 @@ export default function FinalizePresetRoute() {
         currentStep={5}
         label="Finish"
         totalSteps={5}
-        title="Finalize your setup"
-        body="Review the plan summary, then either sign in or create a new account to save it."
+        title="Finish with the right account"
+        body="Review the plan summary, then choose whether to sign in or create a fresh account before we save everything."
       />
 
       <SectionCard>
-        <Text selectable style={{ color: theme.colors.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
-          PRESET SNAPSHOT
-        </Text>
-        <Text selectable style={{ color: theme.colors.text, fontSize: 32, fontWeight: "700" }}>
-          {preset.name}
-        </Text>
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text selectable style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>
+            PRESET SNAPSHOT
+          </Text>
+          <Text selectable style={{ color: theme.colors.text, fontSize: 32, fontWeight: "800", lineHeight: 36 }}>
+            {preset.name}
+          </Text>
+          <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
+            This setup is already shaped around your household, prep limit, and meal targets. Save it to keep the planner consistent later.
+          </Text>
+        </View>
 
         <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
           <Metric label="Horizon" value={`${preset.horizonDays} days`} />
@@ -110,11 +129,63 @@ export default function FinalizePresetRoute() {
         <>
           <SectionCard>
             <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-              Sign in to an existing account
+              Choose account mode
             </Text>
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-              If you already started before, sign in here so this setup can be saved to that account.
+              Sign in if you already have an account. Create a new one if this is the first time you are saving a setup.
             </Text>
+            <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+              <Pressable
+                onPress={() => setAuthMode("signIn")}
+                style={{
+                  backgroundColor: authMode === "signIn" ? theme.colors.primarySoft : theme.colors.surface,
+                  borderColor: authMode === "signIn" ? theme.colors.primary : theme.colors.border,
+                  borderRadius: theme.radius.md,
+                  borderWidth: 1,
+                  flex: 1,
+                  minHeight: 48,
+                  paddingHorizontal: theme.spacing.md,
+                  paddingVertical: 12
+                }}
+              >
+                <Text
+                  selectable
+                  style={{
+                    color: authMode === "signIn" ? theme.colors.primary : theme.colors.textMuted,
+                    fontSize: 14,
+                    fontWeight: "800",
+                    textAlign: "center"
+                  }}
+                >
+                  Sign in
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setAuthMode("create")}
+                style={{
+                  backgroundColor: authMode === "create" ? theme.colors.primarySoft : theme.colors.surface,
+                  borderColor: authMode === "create" ? theme.colors.primary : theme.colors.border,
+                  borderRadius: theme.radius.md,
+                  borderWidth: 1,
+                  flex: 1,
+                  minHeight: 48,
+                  paddingHorizontal: theme.spacing.md,
+                  paddingVertical: 12
+                }}
+              >
+                <Text
+                  selectable
+                  style={{
+                    color: authMode === "create" ? theme.colors.primary : theme.colors.textMuted,
+                    fontSize: 14,
+                    fontWeight: "800",
+                    textAlign: "center"
+                  }}
+                >
+                  Create account
+                </Text>
+              </Pressable>
+            </View>
             <View
               style={{
                 backgroundColor: theme.colors.surfaceMuted,
@@ -150,62 +221,26 @@ export default function FinalizePresetRoute() {
               />
             </View>
             <PrimaryButton
-              label={isBusy ? "Signing In..." : "Sign In & Save Setup"}
+              label={authActionLabel}
               onPress={() => {
-                void handleSignIn();
+                void (authMode === "signIn" ? handleSignIn() : handleCreateAccount());
               }}
               disabled={isBusy || needsPerson || email.trim().length === 0 || password.length < 6}
             />
+            <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
+              {authHelperText}
+            </Text>
           </SectionCard>
 
           <SectionCard>
             <Text selectable style={{ color: theme.colors.text, fontSize: 22, fontWeight: "800" }}>
-              Create a new account
+              What happens next
             </Text>
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-              If you are new, create the account only after onboarding is complete. We will save this setup and send a verification email if needed.
+              1. We save your setup.
+              {"\n"}2. If the account needs verification, we send the link to your inbox.
+              {"\n"}3. When you open it, ZeroShelf continues into the planner with your choices intact.
             </Text>
-            <View
-              style={{
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radius.md,
-                borderWidth: 1,
-                gap: theme.spacing.sm,
-                padding: theme.spacing.md
-              }}
-            >
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                onChangeText={setEmail}
-                placeholder="Email address"
-                placeholderTextColor={theme.colors.textMuted}
-                style={{ color: theme.colors.text, fontSize: 16, paddingVertical: 6 }}
-                textContentType="emailAddress"
-                value={email}
-              />
-              <View style={{ backgroundColor: theme.colors.border, height: 1 }} />
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                onChangeText={setPassword}
-                placeholder="Password"
-                placeholderTextColor={theme.colors.textMuted}
-                secureTextEntry
-                style={{ color: theme.colors.text, fontSize: 16, paddingVertical: 6 }}
-                textContentType="password"
-                value={password}
-              />
-            </View>
-            <PrimaryButton
-              label={isBusy ? "Creating Account..." : "Create Account & Save Setup"}
-              onPress={() => {
-                void handleCreateAccount();
-              }}
-              disabled={isBusy || needsPerson || email.trim().length === 0 || password.length < 6}
-            />
             <Text selectable style={{ color: theme.colors.textMuted, fontSize: 13, lineHeight: 20 }}>
               If you already tried to create this account, this step can resend the verification email.
             </Text>

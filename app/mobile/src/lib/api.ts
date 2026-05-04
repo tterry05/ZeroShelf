@@ -339,9 +339,14 @@ function mapPresetRow(row: any): PlannerPresetState {
 
 function normalizeMealTarget(value: unknown, fallback: PresetSummary["mealTargets"][MealTargetKey]) {
   const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const rawMeals = Number(record.meals ?? fallback.meals);
+  const meals = Number.isFinite(rawMeals) && rawMeals >= 0 ? rawMeals : fallback.meals;
+  const rawRecipes = Number(record.recipes ?? fallback.recipes);
+  const recipes = Number.isFinite(rawRecipes) && rawRecipes >= 0 ? rawRecipes : fallback.recipes;
+
   return {
-    meals: Math.max(0, Number(record.meals ?? fallback.meals) || fallback.meals),
-    recipes: Math.max(0, Number(record.recipes ?? fallback.recipes) || fallback.recipes)
+    meals: Math.max(0, meals),
+    recipes: meals <= 0 ? 0 : Math.max(1, Math.min(recipes, meals))
   };
 }
 

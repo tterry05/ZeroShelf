@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
-const androidPackage = process.env.ANDROID_PACKAGE_NAME;
+const androidPackage = process.env.ANDROID_PACKAGE_NAME ?? "com.tterry05.zeroshelf";
 const easProjectId = process.env.EAS_PROJECT_ID ?? "1e16da1f-3ccc-46d9-a43d-6f99f7cc74b3";
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -31,7 +31,7 @@ const config: ExpoConfig = {
       monochromeImage: "./assets/adaptive-icon-monochrome.png",
       backgroundColor: "#F1EEE7"
     },
-    ...(androidPackage ? { package: androidPackage } : {})
+    package: androidPackage
   },
   web: {
     bundler: "metro",
